@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Операции, подлежащие анализу</title>
+    <link rel="stylesheet" href="styles.css?v=18">
+</head>
+<body class="operations-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header operations-header">
+            <div>
+                <p class="eyebrow">TB_OFFLINEOPERATIONS</p>
+                <h1>Операции, подлежащие анализу</h1>
+                <p>Реестр операций из `tb_offlineoperations` с ключевыми реквизитами и переходом в карточку операции.</p>
+            </div>
+            <button class="primary-button" type="button"><svg><use href="icons.svg#icon-plus"></use></svg>Новая операция</button>
+        </header>
+
+        <section class="stats-row" aria-label="Сводка операций">
+            <div class="metric"><span class="metric-value" id="operationsTotal">16</span><span class="metric-label">операций в реестре</span></div>
+            <div class="metric"><span class="metric-value" id="operationsSuspicious">0</span><span class="metric-label">подозрительные</span></div>
+            <div class="metric"><span class="metric-value" id="operationsChecked">0</span><span class="metric-label">операции проверены</span></div>
+            <div class="metric"><span class="metric-value" id="operationsSent">0</span><span class="metric-label">отправлены</span></div>
+        </section>
+
+        <section class="module-panel operations-register">
+            <div class="module-header">
+                <div>
+                    <p class="section-kicker">Реестр</p>
+                    <h2>Список операций</h2>
+                </div>
+                <div class="module-actions">
+                    <button class="ghost-button" id="operationFilterToggle" type="button"><svg><use href="icons.svg#icon-filter"></use></svg>Фильтры</button>
+                </div>
+            </div>
+            <div class="toolbar">
+                <label class="search-field">
+                    <svg><use href="icons.svg#icon-search"></use></svg>
+                    <input type="search" placeholder="Поиск по номеру, ИД, КНП, валюте, назначению" data-table-search>
+                </label>
+                <div class="quick-stats">
+                    <span class="stat-pill" id="visibleCount">Показано: 16</span>
+                    <span class="stat-pill" id="uncheckedCount">Не проверено: 0</span>
+                    <span class="stat-pill" id="notSentCount">Операция проверена: 0</span>
+                </div>
+            </div>
+            <div class="filter-panel advanced-filter-panel" id="operationFilterPanel" hidden>
+                <div class="filter-panel-header">
+                    <div>
+                        <p class="section-kicker">Фильтры</p>
+                        <h3>Параметры отбора операций</h3>
+                    </div>
+                    <span class="filter-hint">Двойной клик по строке откроет карточку операции</span>
+                </div>
+                <div class="filter-grid">
+                    <label class="filter-field">
+                        <span>Дата операции с</span>
+                        <input type="datetime-local" id="operationDateFrom">
+                    </label>
+                    <label class="filter-field">
+                        <span>Дата операции по</span>
+                        <input type="datetime-local" id="operationDateTo">
+                    </label>
+                    <label class="filter-field">
+                        <span>ID операции</span>
+                        <input type="search" id="operationIdFilter" placeholder="Например: 220436">
+                    </label>
+                    <label class="filter-field">
+                        <span>№ операции</span>
+                        <input type="search" id="bankOperationIdFilter" placeholder="Например: 45379">
+                    </label>
+                    <label class="filter-field">
+                        <span>Поле суммы</span>
+                        <select id="amountFieldFilter">
+                            <option value="currencyamount">Сумма (вал)</option>
+                            <option value="baseamount">Сумма (нац)</option>
+                            <option value="currencyamount_contract">Сумма договора (вал)</option>
+                            <option value="baseamount_contract">Сумма договора (тенге)</option>
+                        </select>
+                    </label>
+                    <label class="filter-field compact-filter-field">
+                        <span>Оператор</span>
+                        <select id="amountOperatorFilter">
+                            <option value="=">=</option>
+                            <option value=">">&gt;</option>
+                            <option value="<">&lt;</option>
+                            <option value=">=">&gt;=</option>
+                            <option value="<=">&lt;=</option>
+                        </select>
+                    </label>
+                    <label class="filter-field">
+                        <span>Сумма</span>
+                        <input type="number" id="amountValueFilter" placeholder="Например: 10000000" step="0.01">
+                    </label>
+                </div>
+                <div class="filter-footer">
+                    <div class="filter-summary" id="filterSummary">Фильтры не применены</div>
+                    <div class="filter-actions">
+                        <button class="primary-button" type="button" id="applyDateFilter">Применить</button>
+                        <button class="ghost-button" type="button" id="resetDateFilter">Сбросить</button>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap wide-table-wrap">
+                <table class="dense-table operations-table" data-searchable-table>
+                    <thead>
+                    <tr>
+                        <th class="checkbox-cell"><input type="checkbox" aria-label="Выбрать все операции"></th>
+                        <th>№ операции</th>
+                        <th>БД</th>
+                        <th>Состояние операции</th>
+                        <th>ИД</th>
+                        <th>Дата операции</th>
+                        <th>КНП</th>
+                        <th>Валюта</th>
+                        <th>Сумма (вал)</th>
+                        <th>Сумма (нац)</th>
+                        <th>Филиал</th>
+                        <th>Категория документа</th>
+                        <th>Сумма валютного договора (контракта) в валюте заключения</th>
+                        <th>Сумма валютного договора (контракта) в тенге</th>
+                        <th>Код (КФМ) основания совершения операции</th>
+                        <th>Назначение платежа</th>
+                        <th>Подозрительная</th>
+                        <th>Проверено</th>
+                        <th>Операция отправлена</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody id="operationsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=18"></script>
+<script src="api-client.js?v=18"></script>
+<script src="operations.js?v=18"></script>
+</body>
+</html>

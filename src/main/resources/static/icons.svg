@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-home" viewBox="0 0 24 24">
+        <path d="M3.5 10.7 12 4l8.5 6.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.8H9.2V21H5a1.5 1.5 0 0 1-1.5-1.5v-8.8Z"/>
+    </symbol>
+    <symbol id="icon-operations" viewBox="0 0 24 24">
+        <path d="M7 4h10a2 2 0 0 1 2 2v14l-2.6-1.4L14 20l-2-1.4L9.7 20 7.3 18.6 5 20V6a2 2 0 0 1 2-2Z"/>
+        <path d="M8.5 9h7M8.5 13h5"/>
+    </symbol>
+    <symbol id="icon-clients" viewBox="0 0 24 24">
+        <path d="M15.5 8.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/>
+        <path d="M5 20a7 7 0 0 1 14 0"/>
+    </symbol>
+    <symbol id="icon-rules" viewBox="0 0 24 24">
+        <path d="M5 6h14M5 12h14M5 18h14"/>
+        <path d="M8 4v4M16 10v4M11 16v4"/>
+    </symbol>
+    <symbol id="icon-analysis" viewBox="0 0 24 24">
+        <path d="M4 19V5M4 19h16"/>
+        <path d="m7 15 3.5-4 3 2.5L19 7"/>
+    </symbol>
+    <symbol id="icon-sent" viewBox="0 0 24 24">
+        <path d="M4 12 20 4l-5 16-3.2-6.8L4 12Z"/>
+        <path d="m11.8 13.2 4.5-4.5"/>
+    </symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24">
+        <path d="M18 9.8A6 6 0 0 0 6 9.8c0 7-2.5 7.4-2.5 7.4h17S18 16.8 18 9.8Z"/>
+        <path d="M9.8 20a2.4 2.4 0 0 0 4.4 0"/>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+        <path d="M10.8 18a7.2 7.2 0 1 1 0-14.4 7.2 7.2 0 0 1 0 14.4Z"/>
+        <path d="m16 16 4.4 4.4"/>
+    </symbol>
+    <symbol id="icon-filter" viewBox="0 0 24 24">
+        <path d="M4 7h16M7 12h10M10 17h4"/>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24">
+        <path d="M12 6.5h.1M12 12h.1M12 17.5h.1"/>
+    </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+        <path d="M12 3.5 19 6v5.4c0 4.3-2.8 7.5-7 9.1-4.2-1.6-7-4.8-7-9.1V6l7-2.5Z"/>
+        <path d="m8.8 12 2.1 2.1 4.5-4.7"/>
+    </symbol>
+    <symbol id="icon-save" viewBox="0 0 24 24">
+        <path d="M5 4h12l2 2v14H5V4Z"/>
+        <path d="M8 4v6h8V4M8 20v-6h8v6"/>
+    </symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24">
+        <path d="M8 5.5v13l10-6.5-10-6.5Z"/>
+    </symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path d="M4 20h4l11-11a2.1 2.1 0 0 0-3-3L5 17l-1 3Z"/>
+        <path d="m14 7 3 3"/>
+    </symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24">
+        <path d="M5 7h14M10 11v6M14 11v6M8 7l1-3h6l1 3M7 7l1 13h8l1-13"/>
+    </symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+        <path d="M20 6v5h-5"/>
+        <path d="M4 18v-5h5"/>
+        <path d="M18.2 9A7 7 0 0 0 6 7.8L4 10"/>
+        <path d="M5.8 15A7 7 0 0 0 18 16.2l2-2.2"/>
+    </symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24">
+        <path d="M12 3v9"/>
+        <path d="M7.1 6.7a7 7 0 1 0 9.8 0"/>
+    </symbol>
+</svg>

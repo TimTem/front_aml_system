@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Compliance monitoring system</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span>
+                <span class="brand-title">Compliance</span>
+                <span class="brand-subtitle">monitoring system</span>
+            </span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/">
+                <svg><use href="icons.svg#icon-home"></use></svg>
+                <span>Главное меню</span>
+            </a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html">
+                <svg><use href="icons.svg#icon-operations"></use></svg>
+                <span>Операции, подлежащие анализу</span>
+            </a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html">
+                <svg><use href="icons.svg#icon-clients"></use></svg>
+                <span>Список клиентов</span>
+            </a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html">
+                <svg><use href="icons.svg#icon-rules"></use></svg>
+                <span>Управление алгоритмами выявления</span>
+            </a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html">
+                <svg><use href="icons.svg#icon-analysis"></use></svg>
+                <span>Инструмент анализа</span>
+            </a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html">
+                <svg><use href="icons.svg#icon-sent"></use></svg>
+                <span>Отправленные операции в гос. органы</span>
+            </a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">AML / CFT</p>
+                <h1>Compliance monitoring system</h1>
+            </div>
+            <button class="icon-button" type="button" title="Уведомления">
+                <svg><use href="icons.svg#icon-bell"></use></svg>
+                <span class="badge">4</span>
+            </button>
+        </header>
+
+        <section class="summary-band">
+            <div>
+                <h2>Главное меню</h2>
+                <p>Центральная панель для перехода в разделы системы мониторинга комплаенс-рисков.</p>
+            </div>
+            <div class="summary-metrics">
+                <div class="metric">
+                    <span class="metric-value">42</span>
+                    <span class="metric-label">операции на анализе</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-value">7</span>
+                    <span class="metric-label">высокий риск</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-value">5</span>
+                    <span class="metric-label">отправок ожидают ответ</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="menu-grid" aria-label="Разделы системы">
+            <a class="section-card" href="operations.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-operations"></use></svg></span>
+                <span class="card-title">Операции, подлежащие анализу</span>
+                <span class="card-text">Очередь операций, риск-метки, основания срабатывания и статусы проверки.</span>
+            </a>
+            <a class="section-card" href="clients.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-clients"></use></svg></span>
+                <span class="card-title">Список клиентов</span>
+                <span class="card-text">Профили клиентов, KYC-уровни, риск-категории и текущие статусы.</span>
+            </a>
+            <a class="section-card" href="algorithms.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-rules"></use></svg></span>
+                <span class="card-title">Алгоритмы и их редактирование</span>
+                <span class="card-text">Конструктор AML-сценариев, условия, пороги, поля проверки и JSON-структура алгоритма.</span>
+            </a>
+            <a class="section-card" href="detected.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-shield"></use></svg></span>
+                <span class="card-title">Выявленные операции</span>
+                <span class="card-text">Срабатывания сценариев, участники, комментарии алгоритма, ИИ-риск и связанные операции.</span>
+            </a>
+            <a class="section-card" href="analysis.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-analysis"></use></svg></span>
+                <span class="card-title">Инструмент анализа</span>
+                <span class="card-text">Кейсы расследования, связанные операции и рабочие статусы аналитиков.</span>
+            </a>
+            <a class="section-card" href="sent.html">
+                <span class="card-icon"><svg><use href="icons.svg#icon-sent"></use></svg></span>
+                <span class="card-title">Отправленные операции в гос. органы</span>
+                <span class="card-text">Пакеты отчетности, каналы отправки, ответы и ошибки государственных органов.</span>
+            </a>
+        </section>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

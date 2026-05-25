@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Инструмент анализа</title>
+    <link rel="stylesheet" href="styles.css?v=25">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Аналитика</p>
+                <h1>Инструмент анализа</h1>
+                <p>Рабочее пространство для расследования операций и подготовки решений.</p>
+            </div>
+            <button class="primary-button" type="button"><svg><use href="icons.svg#icon-plus"></use></svg>Создать кейс</button>
+        </header>
+
+        <section class="stats-row" aria-label="Сводка кейсов">
+            <div class="metric"><span class="metric-value">24</span><span class="metric-label">кейса всего</span></div>
+            <div class="metric"><span class="metric-value">8</span><span class="metric-label">в работе</span></div>
+            <div class="metric"><span class="metric-value">3</span><span class="metric-label">эскалации</span></div>
+            <div class="metric"><span class="metric-value">11</span><span class="metric-label">закрыты за неделю</span></div>
+        </section>
+
+        <section class="module-panel flow-module">
+            <div class="module-header flow-module-header">
+                <div>
+                    <p class="section-kicker">Хронология клиента</p>
+                    <h2>3D-граф движения денежных средств</h2>
+                </div>
+                <div class="flow-actions">
+                    <button class="ghost-button" type="button" id="flowResetView"><svg><use href="icons.svg#icon-refresh"></use></svg>Сбросить вид</button>
+                    <button class="primary-button" type="button" id="flowBuildButton"><svg><use href="icons.svg#icon-play"></use></svg>Построить граф</button>
+                </div>
+            </div>
+
+            <div class="flow-toolbar">
+                <label class="search-field flow-client-search">
+                    <svg><use href="icons.svg#icon-search"></use></svg>
+                    <input id="flowClientInput" value="990101300000" placeholder="ID клиента, ИИН/БИН, счет или имя">
+                </label>
+                <label class="filter-field flow-limit-field">
+                    <span>Лимит операций</span>
+                    <select id="flowLimit">
+                        <option value="100">100</option>
+                        <option value="250" selected>250</option>
+                        <option value="500">500</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="flow-stats" aria-label="Сводка графа">
+                <span class="stat-pill"><b id="flowOperationCount">0</b> операций</span>
+                <span class="stat-pill"><b id="flowNodeCount">0</b> узлов</span>
+                <span class="stat-pill"><b id="flowTotalOut">0</b> исходящие</span>
+                <span class="stat-pill"><b id="flowTotalIn">0</b> входящие</span>
+                <span class="stat-pill" id="flowPeriod">период не выбран</span>
+            </div>
+
+            <div class="flow-workspace">
+                <div class="flow-canvas-host" id="flowCanvasHost">
+                    <div class="flow-scene-status" id="flowSceneStatus">Загрузка 3D-сцены...</div>
+                    <div class="flow-legend" aria-label="Легенда графа">
+                        <span><i class="legend-client"></i> клиент</span>
+                        <span><i class="legend-counterparty"></i> контрагент</span>
+                        <span><i class="legend-account"></i> счет</span>
+                        <span><i class="legend-operation"></i> операция</span>
+                    </div>
+                </div>
+                <aside class="flow-detail-panel">
+                    <div class="flow-detail-head">
+                        <p class="section-kicker">Выбранный элемент</p>
+                        <h3 id="flowDetailTitle">Элемент не выбран</h3>
+                    </div>
+                    <div class="flow-detail-body" id="flowDetailBody">
+                        <p class="empty-state-text">Выберите узел на 3D-полотне или операцию в хронологии.</p>
+                    </div>
+                </aside>
+            </div>
+
+            <div class="flow-timeline" id="flowTimeline" aria-label="Хронология операций"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=25"></script>
+<script src="api-client.js?v=25"></script>
+<script type="importmap">
+{
+    "imports": {
+        "three": "./vendor/three.module.js"
+    }
+}
+</script>
+<script type="module" src="analysis-flow.js?v=25"></script>
+</body>
+</html>

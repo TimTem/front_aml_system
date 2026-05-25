@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Выявленные операции</title>
+    <link rel="stylesheet" href="styles.css?v=19">
+</head>
+<body class="detected-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Алгоритмы и их редактирование</span></a>
+            <a class="menu-link" href="detected.html" data-nav="/detected.html"><svg><use href="icons.svg#icon-shield"></use></svg><span>Выявленные операции</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">TB_SUSPICIOUSOPERATIONS</p>
+                <h1>Выявленные операции</h1>
+                <p>Результаты AML-сценариев, участники, комментарии алгоритма, ИИ-риск и связанные операции.</p>
+            </div>
+            <button class="ghost-button" type="button" id="detectedRefreshButton"><svg><use href="icons.svg#icon-refresh"></use></svg>Обновить</button>
+        </header>
+
+        <section class="stats-row" aria-label="Сводка выявленных операций">
+            <div class="metric"><span class="metric-value" id="detectedTotal">0</span><span class="metric-label">всего найдено</span></div>
+            <div class="metric"><span class="metric-value" id="detectedHighRisk">0</span><span class="metric-label">высокий риск ИИ</span></div>
+            <div class="metric"><span class="metric-value" id="detectedWithAi">0</span><span class="metric-label">с ИИ-комментарием</span></div>
+            <div class="metric"><span class="metric-value" id="detectedRelated">0</span><span class="metric-label">со связанными операциями</span></div>
+        </section>
+
+        <section class="detected-layout">
+            <div class="module-panel">
+                <div class="module-header">
+                    <div>
+                        <p class="section-kicker">Фильтры</p>
+                        <h2>Реестр выявленных операций</h2>
+                    </div>
+                    <button class="primary-button" type="button" id="applyDetectedFilters"><svg><use href="icons.svg#icon-filter"></use></svg>Применить</button>
+                </div>
+                <div class="filter-panel">
+                    <div class="filter-grid">
+                        <label class="filter-field">
+                            <span>Дата выявления с</span>
+                            <input type="date" id="detectedDateFrom">
+                        </label>
+                        <label class="filter-field">
+                            <span>Дата выявления по</span>
+                            <input type="date" id="detectedDateTo">
+                        </label>
+                        <label class="filter-field">
+                            <span>Код сценария</span>
+                            <input id="detectedScenarioCode" placeholder="1094">
+                        </label>
+                        <label class="filter-field">
+                            <span>Статус</span>
+                            <input id="detectedStatus" placeholder="1">
+                        </label>
+                        <label class="filter-field">
+                            <span>Клиент</span>
+                            <input id="detectedClient" placeholder="ИИН/БИН, имя">
+                        </label>
+                        <label class="filter-field">
+                            <span>ID операции</span>
+                            <input id="detectedOperationId" placeholder="offline id или bankOperationId">
+                        </label>
+                    </div>
+                </div>
+                <div class="table-wrap wide-table-wrap">
+                    <table class="dense-table detected-table">
+                        <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Дата выявления</th>
+                            <th>№ операции</th>
+                            <th>Offline ID</th>
+                            <th>Дата операции</th>
+                            <th>Сценарии</th>
+                            <th>Статус</th>
+                            <th>Сумма</th>
+                            <th>Валюта</th>
+                            <th>Код подозрительности</th>
+                            <th>ИИ риск</th>
+                            <th>Действия</th>
+                        </tr>
+                        </thead>
+                        <tbody id="detectedTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="module-panel" id="detectedDetailPanel">
+                <div class="module-header">
+                    <div>
+                        <p class="section-kicker">Карточка</p>
+                        <h2 id="detectedDetailTitle">Выберите операцию</h2>
+                    </div>
+                    <span class="status-pill info" id="detectedDetailStatus">ожидание</span>
+                </div>
+                <div class="detected-detail-grid" id="detectedDetailContent">
+                    <div class="empty-table-cell">Двойной клик по строке или кнопка «Открыть» покажет участников, комментарии и связанные операции.</div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=19"></script>
+<script src="api-client.js?v=19"></script>
+<script src="detected.js?v=19"></script>
+</body>
+</html>

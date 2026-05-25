@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Список клиентов</title>
+    <link rel="stylesheet" href="styles.css?v=18">
+</head>
+<body class="clients-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header operations-header">
+            <div>
+                <p class="eyebrow">CLIENTS</p>
+                <h1>Список клиентов</h1>
+                <p>Краткий реестр клиентов из таблицы `clients`. Полная анкета открывается отдельной страницей по двойному клику.</p>
+            </div>
+            <button class="primary-button" type="button"><svg><use href="icons.svg#icon-plus"></use></svg>Добавить клиента</button>
+        </header>
+
+        <section class="stats-row" aria-label="Сводка клиентов">
+            <div class="metric"><span class="metric-value" id="clientsTotal">0</span><span class="metric-label">клиентов в реестре</span></div>
+            <div class="metric"><span class="metric-value" id="clientsLegal">0</span><span class="metric-label">юридические лица</span></div>
+            <div class="metric"><span class="metric-value" id="clientsPhysical">0</span><span class="metric-label">физические лица</span></div>
+            <div class="metric"><span class="metric-value" id="clientsIp">0</span><span class="metric-label">ИП</span></div>
+        </section>
+
+        <section class="module-panel clients-register">
+            <div class="module-header">
+                <div>
+                    <p class="section-kicker">Реестр</p>
+                    <h2>Таблица clients</h2>
+                </div>
+                <div class="module-actions">
+                    <button class="ghost-button" id="clientsFilterToggle" type="button"><svg><use href="icons.svg#icon-filter"></use></svg>Фильтры</button>
+                </div>
+            </div>
+            <div class="toolbar">
+                <label class="search-field">
+                    <svg><use href="icons.svg#icon-search"></use></svg>
+                    <input type="search" placeholder="Поиск по клиенту, ИИН/БИН, филиалу, контакту, адресу" id="clientsSearch">
+                </label>
+                <div class="quick-stats">
+                    <span class="stat-pill" id="clientsVisibleCount">Показано: 0</span>
+                    <span class="stat-pill" id="clientsIdnFilterState">ИИН/БИН: все</span>
+                    <span class="stat-pill" id="clientsTypeFilterState">Тип: все</span>
+                </div>
+            </div>
+            <div class="filter-panel advanced-filter-panel" id="clientsFilterPanel" hidden>
+                <div class="filter-panel-header">
+                    <div>
+                        <p class="section-kicker">Фильтры</p>
+                        <h3>Параметры отбора клиентов</h3>
+                    </div>
+                    <span class="filter-hint">Тип клиента: 1 - ЮЛ, 2 - ФЛ, 3 - ИП</span>
+                </div>
+                <div class="filter-grid">
+                    <label class="filter-field">
+                        <span>ИИН/БИН</span>
+                        <input type="search" id="clientIdnFilter" placeholder="Например: 090104500900">
+                    </label>
+                    <label class="filter-field">
+                        <span>Тип клиента</span>
+                        <select id="clientTypeFilter">
+                            <option value="">Все типы</option>
+                            <option value="1">1 - ЮЛ</option>
+                            <option value="2">2 - ФЛ</option>
+                            <option value="3">3 - ИП</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="filter-footer">
+                    <div class="filter-summary" id="clientsFilterSummary">Фильтры не применены</div>
+                    <div class="filter-actions">
+                        <button class="primary-button" type="button" id="applyClientsFilter">Применить</button>
+                        <button class="ghost-button" type="button" id="resetClientsFilter">Сбросить</button>
+                    </div>
+                </div>
+            </div>
+            <div class="table-wrap wide-table-wrap clients-table-wrap">
+                <table class="dense-table clients-table">
+                    <thead id="clientsTableHead"></thead>
+                    <tbody id="clientsTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=18"></script>
+<script src="api-client.js?v=18"></script>
+<script src="clients.js?v=18"></script>
+</body>
+</html>

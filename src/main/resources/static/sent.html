@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Отправленные операции в гос. органы</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">Отправки</p>
+                <h1>Отправленные операции в гос. органы</h1>
+                <p>История пакетов отчетности, подтверждений и ошибок при обмене с гос. органами.</p>
+            </div>
+            <button class="primary-button" type="button"><svg><use href="icons.svg#icon-plus"></use></svg>Сформировать отчет</button>
+        </header>
+
+        <section class="stats-row" aria-label="Сводка отправок">
+            <div class="metric"><span class="metric-value">156</span><span class="metric-label">отправлено</span></div>
+            <div class="metric"><span class="metric-value">5</span><span class="metric-label">на подтверждении</span></div>
+            <div class="metric"><span class="metric-value">2</span><span class="metric-label">отклонено</span></div>
+            <div class="metric"><span class="metric-value">99.1%</span><span class="metric-label">доставка API</span></div>
+        </section>
+
+        <section class="module-panel">
+            <div class="module-header">
+                <div>
+                    <p class="section-kicker">Отчетность</p>
+                    <h2>Пакеты отправленных операций</h2>
+                </div>
+                <button class="ghost-button" type="button"><svg><use href="icons.svg#icon-filter"></use></svg>Фильтры</button>
+            </div>
+            <div class="toolbar">
+                <label class="search-field">
+                    <svg><use href="icons.svg#icon-search"></use></svg>
+                    <input type="search" placeholder="Поиск по пакету, органу, статусу" data-table-search>
+                </label>
+                <div class="quick-stats">
+                    <span class="stat-pill">API: 142</span>
+                    <span class="stat-pill">Кабинет: 14</span>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table data-searchable-table>
+                    <thead>
+                    <tr>
+                        <th>Пакет</th>
+                        <th>Орган</th>
+                        <th>Операции</th>
+                        <th>Дата отправки</th>
+                        <th>Канал</th>
+                        <th>Статус</th>
+                        <th>Действия</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td><span class="cell-main"><span class="main-value">REP-2026-052</span><span class="sub-value">SAR</span></span></td>
+                        <td>АФМ РК</td>
+                        <td>8 операций</td>
+                        <td>17.05.2026, 12:20</td>
+                        <td>API</td>
+                        <td><span class="status-pill success">Принято</span></td>
+                        <td><button class="action-button" title="Открыть"><svg><use href="icons.svg#icon-more"></use></svg></button></td>
+                    </tr>
+                    <tr>
+                        <td><span class="cell-main"><span class="main-value">REP-2026-051</span><span class="sub-value">Пороговые операции</span></span></td>
+                        <td>АФМ РК</td>
+                        <td>16 операций</td>
+                        <td>16.05.2026, 18:00</td>
+                        <td>API</td>
+                        <td><span class="status-pill warning">На подтверждении</span></td>
+                        <td><button class="action-button" title="Открыть"><svg><use href="icons.svg#icon-more"></use></svg></button></td>
+                    </tr>
+                    <tr>
+                        <td><span class="cell-main"><span class="main-value">REP-2026-050</span><span class="sub-value">Корректировка</span></span></td>
+                        <td>АФМ РК</td>
+                        <td>2 операции</td>
+                        <td>16.05.2026, 11:35</td>
+                        <td>Кабинет</td>
+                        <td><span class="status-pill danger">Отклонено</span></td>
+                        <td><button class="action-button" title="Открыть"><svg><use href="icons.svg#icon-more"></use></svg></button></td>
+                    </tr>
+                    <tr>
+                        <td><span class="cell-main"><span class="main-value">REP-2026-049</span><span class="sub-value">SAR</span></span></td>
+                        <td>АФМ РК</td>
+                        <td>5 операций</td>
+                        <td>15.05.2026, 16:10</td>
+                        <td>API</td>
+                        <td><span class="status-pill success">Принято</span></td>
+                        <td><button class="action-button" title="Открыть"><svg><use href="icons.svg#icon-more"></use></svg></button></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

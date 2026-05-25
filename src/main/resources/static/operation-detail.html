@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Карточка операции</title>
+    <link rel="stylesheet" href="styles.css?v=18">
+</head>
+<body class="operation-detail-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header detail-hero">
+            <div>
+                <a class="back-link" href="operations.html">Назад к списку операций</a>
+                <p class="eyebrow">Карточка операции</p>
+                <h1 id="detailTitle">Операция</h1>
+                <p id="detailSubtitle"></p>
+            </div>
+            <div class="detail-hero-actions" id="detailHeroActions"></div>
+        </header>
+
+        <section class="relation-chain detail-chain">
+            <span>ID операции: <b id="relationOperationId"></b></span>
+            <span>ID операции у участника: <b id="relationMemberOperationId"></b></span>
+            <span>ID карточки клиента → ID клиента</span>
+        </section>
+
+        <section class="stats-row detail-stats" aria-label="Сводка операции">
+            <div class="metric"><span class="metric-value" id="metricCurrency"></span><span class="metric-label">валюта</span></div>
+            <div class="metric"><span class="metric-value" id="metricAmount"></span><span class="metric-label">сумма операции</span></div>
+            <div class="metric"><span class="metric-value" id="metricStatus"></span><span class="metric-label">состояние</span></div>
+            <div class="metric"><span class="metric-value" id="metricMembers"></span><span class="metric-label">участники</span></div>
+        </section>
+
+        <section class="detail-section">
+            <div class="section-title-row clean">
+                <div>
+                    <p class="section-kicker">TB_OFFLINEOPERATIONS</p>
+                    <h2>Поля операции</h2>
+                </div>
+            </div>
+            <div class="detail-groups" id="operationFieldGroups"></div>
+        </section>
+
+        <section class="detail-section">
+            <div class="section-title-row clean">
+                <div>
+                    <p class="section-kicker">TB_OFFLINEMEMBERS</p>
+                    <h2>Участники операции</h2>
+                </div>
+                <span class="stat-pill" id="memberCount"></span>
+            </div>
+            <div class="members-grid detail-members-grid" id="membersContainer"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=18"></script>
+<script src="api-client.js?v=18"></script>
+<script src="operation-detail.js?v=18"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Карточка клиента</title>
+    <link rel="stylesheet" href="styles.css?v=18">
+</head>
+<body class="client-detail-page operation-detail-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Управление алгоритмами выявления</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header detail-hero">
+            <div>
+                <a class="back-link" href="clients.html">Назад к списку клиентов</a>
+                <p class="eyebrow">CLIENTS</p>
+                <h1 id="clientDetailTitle">Карточка клиента</h1>
+                <p id="clientDetailSubtitle"></p>
+            </div>
+            <div class="detail-hero-actions" id="clientDetailActions"></div>
+        </header>
+
+        <section class="stats-row detail-stats" aria-label="Сводка клиента">
+            <div class="metric"><span class="metric-value" id="clientMetricType"></span><span class="metric-label">тип клиента</span></div>
+            <div class="metric"><span class="metric-value" id="clientMetricIdn"></span><span class="metric-label">ИИН/БИН</span></div>
+            <div class="metric"><span class="metric-value" id="clientMetricContacts"></span><span class="metric-label">контакты</span></div>
+            <div class="metric"><span class="metric-value" id="clientMetricAddresses"></span><span class="metric-label">адреса</span></div>
+        </section>
+
+        <section class="detail-section">
+            <div class="section-title-row clean">
+                <div>
+                    <p class="section-kicker">CLIENTS</p>
+                    <h2>Данные клиента</h2>
+                </div>
+            </div>
+            <div class="detail-groups" id="clientFieldGroups"></div>
+        </section>
+
+        <section class="detail-section">
+            <div class="section-title-row clean">
+                <div>
+                    <p class="section-kicker">CLIENT_CONTACTS</p>
+                    <h2>Контакты клиента</h2>
+                </div>
+                <span class="stat-pill" id="clientContactCount"></span>
+            </div>
+            <div class="detail-groups" id="clientContactsContainer"></div>
+        </section>
+
+        <section class="detail-section">
+            <div class="section-title-row clean">
+                <div>
+                    <p class="section-kicker">CLIENT_ADDRESS</p>
+                    <h2>Адреса клиента</h2>
+                </div>
+                <span class="stat-pill" id="clientAddressCount"></span>
+            </div>
+            <div class="detail-groups" id="clientAddressesContainer"></div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=18"></script>
+<script src="api-client.js?v=18"></script>
+<script src="client-detail.js?v=18"></script>
+</body>
+</html>

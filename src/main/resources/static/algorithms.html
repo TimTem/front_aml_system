@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Алгоритмы и их редактирование</title>
+    <link rel="stylesheet" href="styles.css?v=23">
+</head>
+<body class="algorithms-page">
+<div class="app-shell">
+    <aside class="sidebar" aria-label="Главное меню">
+        <a class="brand" href="/">
+            <span class="brand-mark">C</span>
+            <span><span class="brand-title">Compliance</span><span class="brand-subtitle">monitoring system</span></span>
+        </a>
+        <nav class="menu-nav">
+            <a class="menu-link" href="/" data-nav="/"><svg><use href="icons.svg#icon-home"></use></svg><span>Главное меню</span></a>
+            <a class="menu-link" href="operations.html" data-nav="/operations.html"><svg><use href="icons.svg#icon-operations"></use></svg><span>Операции, подлежащие анализу</span></a>
+            <a class="menu-link" href="clients.html" data-nav="/clients.html"><svg><use href="icons.svg#icon-clients"></use></svg><span>Список клиентов</span></a>
+            <a class="menu-link" href="algorithms.html" data-nav="/algorithms.html"><svg><use href="icons.svg#icon-rules"></use></svg><span>Алгоритмы и их редактирование</span></a>
+            <a class="menu-link" href="detected.html" data-nav="/detected.html"><svg><use href="icons.svg#icon-shield"></use></svg><span>Выявленные операции</span></a>
+            <a class="menu-link" href="analysis.html" data-nav="/analysis.html"><svg><use href="icons.svg#icon-analysis"></use></svg><span>Инструмент анализа</span></a>
+            <a class="menu-link" href="sent.html" data-nav="/sent.html"><svg><use href="icons.svg#icon-sent"></use></svg><span>Отправленные операции в гос. органы</span></a>
+        </nav>
+    </aside>
+
+    <main class="workspace">
+        <header class="page-header algorithms-compact-header">
+            <div>
+                <p class="eyebrow">AML rules</p>
+                <h1>Алгоритмы и их редактирование</h1>
+                <p>Сценарии, условия, пороги и ручной запуск проверки в одном рабочем окне.</p>
+            </div>
+            <button class="primary-button" type="button" id="newAlgorithmButton"><svg><use href="icons.svg#icon-plus"></use></svg>Новый алгоритм</button>
+        </header>
+
+        <section class="module-panel algorithm-studio">
+            <div class="algorithm-studio-top">
+                <label class="search-field algorithm-search-field">
+                    <svg><use href="icons.svg#icon-search"></use></svg>
+                    <input type="search" placeholder="Найти сценарий по коду или названию" id="algorithmSearch">
+                </label>
+                <div class="algorithm-summary" aria-label="Сводка алгоритмов">
+                    <span class="stat-pill"><b id="algorithmsTotal">0</b> всего</span>
+                    <span class="stat-pill"><b id="algorithmsActive">0</b> активны</span>
+                    <span class="stat-pill"><b id="algorithmsSuspicious">0</b> подозрительные</span>
+                    <span class="stat-pill"><b id="algorithmsThreshold">0</b> пороговые</span>
+                </div>
+                <button class="ghost-button" type="button" id="refreshAlgorithmsButton"><svg><use href="icons.svg#icon-refresh"></use></svg>Обновить</button>
+            </div>
+
+            <div class="algorithm-studio-layout">
+                <aside class="algorithm-list">
+                    <div class="algorithm-list-head">
+                        <span>Сценарии</span>
+                        <span>Статус</span>
+                    </div>
+                    <div class="algorithm-list-body" id="algorithmsTableBody"></div>
+                </aside>
+
+                <section class="algorithm-editor">
+                    <form class="algorithm-form" id="algorithmForm">
+                        <input type="hidden" id="algorithmId">
+                        <div class="editor-heading">
+                            <div>
+                                <p class="section-kicker">Конструктор</p>
+                                <h2 id="editorTitle">Новый алгоритм</h2>
+                            </div>
+                            <div class="editor-actions">
+                                <div class="inline-check algorithm-switch">
+                                    <input type="checkbox" id="algorithmActive" checked>
+                                    <label for="algorithmActive">Включен</label>
+                                </div>
+                                <button class="primary-button" type="button" id="saveAlgorithmButton"><svg><use href="icons.svg#icon-save"></use></svg>Сохранить</button>
+                            </div>
+                        </div>
+
+                        <div class="algorithm-type-tabs" role="group" aria-label="Тип алгоритма">
+                            <label>
+                                <input type="radio" name="algorithmTypeRadio" value="THRESHOLD" checked>
+                                <span>Пороговый</span>
+                            </label>
+                            <label>
+                                <input type="radio" name="algorithmTypeRadio" value="SUSPICIOUS">
+                                <span>Подозрительный</span>
+                            </label>
+                            <select id="algorithmType" hidden>
+                                <option value="THRESHOLD">Пороговый</option>
+                                <option value="SUSPICIOUS">Подозрительный</option>
+                            </select>
+                        </div>
+
+                        <div class="algorithm-basics">
+                            <label class="filter-field">
+                                <span>Код сценария</span>
+                                <input id="scenarioCode" placeholder="0211">
+                            </label>
+                            <label class="filter-field">
+                                <span>Код подозрительности</span>
+                                <input id="suspiciousTypeCode" type="number" placeholder="211">
+                            </label>
+                            <label class="filter-field">
+                                <span>Статус результата</span>
+                                <input id="operationStatus" type="number" value="1">
+                            </label>
+                        </div>
+
+                        <label class="filter-field">
+                            <span>Название</span>
+                            <input id="algorithmName" placeholder="Например: сумма операции равна 11 200">
+                        </label>
+
+                        <label class="filter-field compact-description">
+                            <span>Описание</span>
+                            <textarea id="algorithmDescription" rows="2" placeholder="Коротко опишите смысл сценария"></textarea>
+                        </label>
+
+                        <div class="builder-card">
+                            <div class="builder-card-head">
+                                <div>
+                                    <h3>Условия</h3>
+                                    <p>Выберите поле, оператор и значение. Поля показаны с русским названием.</p>
+                                </div>
+                                <button class="ghost-button" type="button" id="addConditionButton"><svg><use href="icons.svg#icon-plus"></use></svg>Добавить</button>
+                            </div>
+                            <div class="conditions-list" id="conditionsList"></div>
+                        </div>
+
+                        <div class="builder-card" id="historySection">
+                            <div class="builder-card-head">
+                                <div>
+                                    <h3>История клиента</h3>
+                                    <p>Используется только для подозрительных сценариев.</p>
+                                </div>
+                            </div>
+                            <div class="history-grid">
+                                <label class="filter-field">
+                                    <span>Период, дней</span>
+                                    <input id="lookbackDays" type="number" min="0" value="7">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Поле связи</span>
+                                    <select id="historyMatchField"></select>
+                                </label>
+                                <label class="filter-field">
+                                    <span>Роль в текущей</span>
+                                    <input id="anchorRole" type="number" placeholder="1">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Роль в истории</span>
+                                    <input id="candidateRole" type="number" placeholder="2">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Мин. количество</span>
+                                    <input id="historyMinCount" type="number" placeholder="2">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Мин. сумма</span>
+                                    <input id="historyMinSum" type="number" placeholder="10000000">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Поле суммы</span>
+                                    <select id="historyAmountField"></select>
+                                </label>
+                                <label class="filter-field">
+                                    <span>Включать текущую</span>
+                                    <select id="historyIncludeCurrent">
+                                        <option value="true">Да</option>
+                                        <option value="false">Нет</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="builder-card">
+                            <div class="builder-card-head">
+                                <div>
+                                    <h3>Пороги</h3>
+                                    <p>Задайте числовые ограничения для сценария.</p>
+                                </div>
+                            </div>
+                            <div class="threshold-row">
+                                <label class="filter-field">
+                                    <span>Порог суммы</span>
+                                    <input id="thresholdAmount" type="number" placeholder="11200">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Порог количества</span>
+                                    <input id="thresholdCount" type="number" placeholder="10">
+                                </label>
+                            </div>
+                        </div>
+
+                        <details class="json-drawer">
+                            <summary>
+                                <span>JSON-структура алгоритма</span>
+                                <span class="status-pill info" id="jsonStatus">готово</span>
+                            </summary>
+                            <pre class="json-preview" id="algorithmJsonPreview"></pre>
+                        </details>
+
+                        <div class="run-inline-panel">
+                            <div class="run-inline-head">
+                                <div>
+                                    <p class="section-kicker">Ручной запуск</p>
+                                    <h3>Проверка операций</h3>
+                                </div>
+                                <button class="primary-button" type="button" id="runCheckButton"><svg><use href="icons.svg#icon-play"></use></svg>Запустить</button>
+                            </div>
+                            <div class="run-inline-grid">
+                                <label class="filter-field">
+                                    <span>Период с</span>
+                                    <input id="runPeriodFrom" type="datetime-local">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Период по</span>
+                                    <input id="runPeriodTo" type="datetime-local">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Кто запускает</span>
+                                    <input id="runTriggeredBy" value="manual-ui">
+                                </label>
+                                <label class="filter-field">
+                                    <span>Коды сценариев</span>
+                                    <input id="runScenarioCodes" placeholder="0211">
+                                </label>
+                                <div class="inline-check run-check">
+                                    <input type="checkbox" id="runUncheckedOnly" checked>
+                                    <label for="runUncheckedOnly">Только непроверенные</label>
+                                </div>
+                                <div class="inline-check run-check">
+                                    <input type="checkbox" id="runUseAi">
+                                    <label for="runUseAi">Проверить через ChatGPT</label>
+                                </div>
+                            </div>
+                            <pre class="run-output" id="runOutput">Проверка еще не запускалась.</pre>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="app.js?v=23"></script>
+<script src="api-client.js?v=23"></script>
+<script src="algorithms.js?v=23"></script>
+</body>
+</html>
