@@ -28,7 +28,7 @@
             <div>
                 <p class="eyebrow">Аналитика</p>
                 <h1>Инструмент анализа</h1>
-                <p>Рабочее пространство для расследования операций и подготовки решений.</p>
+                <p>Рабочее пространство для расследования операций.</p>
             </div>
             <button class="primary-button" type="button"><svg><use href="icons.svg#icon-plus"></use></svg>Создать кейс</button>
         </header>
@@ -43,8 +43,8 @@
         <section class="module-panel flow-module">
             <div class="module-header flow-module-header">
                 <div>
-                    <p class="section-kicker">Хронология клиента</p>
-                    <h2>3D-граф движения денежных средств</h2>
+                    <p class="section-kicker">Путь денежных средств</p>
+                    <h2>3D-граф операций и участников</h2>
                 </div>
                 <div class="flow-actions">
                     <button class="ghost-button" type="button" id="flowResetView"><svg><use href="icons.svg#icon-refresh"></use></svg>Сбросить вид</button>
@@ -55,7 +55,7 @@
             <div class="flow-toolbar">
                 <label class="search-field flow-client-search">
                     <svg><use href="icons.svg#icon-search"></use></svg>
-                    <input id="flowClientInput" value="990101300000" placeholder="ID клиента, ИИН/БИН, счет или имя">
+                    <input id="flowClientInput" value="990101300000" placeholder="ИИН/БИН или ID клиента">
                 </label>
                 <label class="filter-field flow-limit-field">
                     <span>Лимит операций</span>
@@ -69,9 +69,9 @@
 
             <div class="flow-stats" aria-label="Сводка графа">
                 <span class="stat-pill"><b id="flowOperationCount">0</b> операций</span>
-                <span class="stat-pill"><b id="flowNodeCount">0</b> узлов</span>
-                <span class="stat-pill"><b id="flowTotalOut">0</b> исходящие</span>
-                <span class="stat-pill"><b id="flowTotalIn">0</b> входящие</span>
+                <span class="stat-pill"><b id="flowNodeCount">0</b> участников</span>
+                <span class="stat-pill"><b id="flowTotalOut">0</b> исходящие клиента</span>
+                <span class="stat-pill"><b id="flowTotalIn">0</b> входящие клиента</span>
                 <span class="stat-pill" id="flowPeriod">период не выбран</span>
             </div>
 
@@ -79,9 +79,8 @@
                 <div class="flow-canvas-host" id="flowCanvasHost">
                     <div class="flow-scene-status" id="flowSceneStatus">Загрузка 3D-сцены...</div>
                     <div class="flow-legend" aria-label="Легенда графа">
-                        <span><i class="legend-client"></i> клиент</span>
-                        <span><i class="legend-counterparty"></i> контрагент</span>
-                        <span><i class="legend-account"></i> счет</span>
+                        <span><i class="legend-client"></i> исходный клиент</span>
+                        <span><i class="legend-counterparty"></i> участник</span>
                         <span><i class="legend-operation"></i> операция</span>
                     </div>
                 </div>
@@ -91,7 +90,7 @@
                         <h3 id="flowDetailTitle">Элемент не выбран</h3>
                     </div>
                     <div class="flow-detail-body" id="flowDetailBody">
-                        <p class="empty-state-text">Выберите узел на 3D-полотне или операцию в хронологии.</p>
+                        <p class="empty-state-text">Выберите элемент на 3D-полотне.</p>
                     </div>
                 </aside>
             </div>

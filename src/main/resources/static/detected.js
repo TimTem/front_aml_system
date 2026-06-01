@@ -1,11 +1,20 @@
 (() => {
-const { getDetectedOperations, getDetectedDetail, formatAmount } = window.COMPLIANCE_API;
+const {
+    getDetectedOperations,
+    getDetectedDetail,
+    archiveDetectedOperation,
+    sendDetectedOperation,
+    formatAmount
+} = window.COMPLIANCE_API;
 
 const tableBody = document.getElementById("detectedTableBody");
 const detailTitle = document.getElementById("detectedDetailTitle");
 const detailStatus = document.getElementById("detectedDetailStatus");
 const detailContent = document.getElementById("detectedDetailContent");
+const archiveButton = document.getElementById("detectedArchiveButton");
+const sendButton = document.getElementById("detectedSendButton");
 let detected = [];
+let selectedDetectedId = null;
 
 function inputValue(id) {
     return document.getElementById(id).value.trim();
@@ -26,6 +35,25 @@ function riskBadge(risk) {
     return `<span class="status-pill ${tone}">${risk}</span>`;
 }
 
+function kfmStatusValue(operation) {
+    return Number(operation.p_sendtokfmbool ?? operation.send_to_kfm_bool ?? operation.sendToKfmBool ?? 0);
+}
+
+function kfmStatusText(value) {
+    const labels = {
+        1: "отправлено",
+        2: "архив",
+        3: "ошибка отправки"
+    };
+    return labels[value] || "ожидание";
+}
+
+function kfmStatusBadge(operation) {
+    const value = kfmStatusValue(operation);
+    const tone = value === 1 ? "success" : value === 2 ? "warning" : value === 3 ? "danger" : "info";
+    return `<span class="status-pill ${tone}">${kfmStatusText(value)}</span>`;
+}
+
 function renderCounters() {
     document.getElementById("detectedTotal").textContent = detected.length;
     document.getElementById("detectedHighRisk").textContent = detected.filter((item) => ["HIGH", "CRITICAL"].includes(String(item.ai_risk_level || "").toUpperCase())).length;
@@ -35,37 +63,33 @@ function renderCounters() {
 
 function renderRows() {
     if (!detected.length) {
-        tableBody.innerHTML = '<tr><td colspan="12" class="empty-table-cell">Выявленные операции не найдены.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="11" class="empty-table-cell">Выявленные операции не найдены.</td></tr>';
         return;
     }
 
     tableBody.innerHTML = detected.map((operation) => `
         <tr data-id="${operation.id}">
-            <td>${operation.id}</td>
-            <td>${operation.detected_at || "-"}</td>
-            <td><span class="cell-main"><span class="main-value">${operation.p_bankoperationid || "-"}</span><span class="sub-value">BANKOPERATIONID</span></span></td>
-            <td>${operation.p_offlineoperationid || "-"}</td>
-            <td>${operation.p_operationdatetime || "-"}</td>
-            <td>${scenarioText(operation)}</td>
-            <td><span class="status-pill info">${operation.p_operationstatus || "-"}</span></td>
+            <td>${escapeHtml(operation.id)}</td>
+            <td>${escapeHtml(operation.detected_at || "-")}</td>
+            <td><span class="cell-main"><span class="main-value">${escapeHtml(operation.p_bankoperationid || "-")}</span><span class="sub-value">BANKOPERATIONID</span></span></td>
+            <td>${escapeHtml(operation.p_offlineoperationid || "-")}</td>
+            <td>${escapeHtml(operation.p_operationdatetime || "-")}</td>
+            <td>${escapeHtml(scenarioText(operation))}</td>
+            <td>${kfmStatusBadge(operation)}</td>
             <td class="numeric-cell">${formatAmount(operation.p_baseamount)}</td>
-            <td>${operation.p_currencycode || "-"}</td>
-            <td>${operation.p_suspicioustypecode || "-"}</td>
+            <td>${escapeHtml(operation.p_currencycode || "-")}</td>
+            <td>${escapeHtml(operation.p_suspicioustypecode || "-")}</td>
             <td>${riskBadge(operation.ai_risk_level)}</td>
-            <td><button class="row-open-button" type="button" data-open="${operation.id}">Открыть</button></td>
         </tr>
     `).join("");
 
-    tableBody.querySelectorAll("[data-open]").forEach((button) => {
-        button.addEventListener("click", () => openDetail(button.dataset.open));
-    });
     tableBody.querySelectorAll("tr[data-id]").forEach((row) => {
-        row.addEventListener("dblclick", () => openDetail(row.dataset.id));
+        row.addEventListener("click", () => openDetail(row.dataset.id));
     });
 }
 
 async function loadDetected() {
-    tableBody.innerHTML = '<tr><td colspan="12" class="empty-table-cell">Загрузка выявленных операций...</td></tr>';
+    tableBody.innerHTML = '<tr><td colspan="11" class="empty-table-cell">Загрузка выявленных операций...</td></tr>';
     try {
         const payload = await getDetectedOperations({
             dateFrom: inputValue("detectedDateFrom"),
@@ -79,11 +103,13 @@ async function loadDetected() {
         renderCounters();
         renderRows();
     } catch (error) {
-        tableBody.innerHTML = `<tr><td colspan="12" class="empty-table-cell">Ошибка загрузки: ${error.message}</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="11" class="empty-table-cell">Ошибка загрузки: ${error.message}</td></tr>`;
     }
 }
 
 async function openDetail(id) {
+    selectedDetectedId = id;
+    setCardButtonsDisabled(true);
     detailTitle.textContent = `Выявленная операция #${id}`;
     detailStatus.textContent = "загрузка";
     detailStatus.className = "status-pill warning";
@@ -101,8 +127,11 @@ async function openDetail(id) {
 function renderDetail(detail) {
     const operation = detail.operation || {};
     const ai = (detail.aiReviews || [])[0] || {};
-    detailStatus.textContent = `статус ${operation.p_operationstatus || "-"}`;
-    detailStatus.className = "status-pill info";
+    const status = kfmStatusValue(operation);
+    detailStatus.textContent = kfmStatusText(status);
+    detailStatus.className = `status-pill ${status === 1 ? "success" : status === 2 ? "warning" : status === 3 ? "danger" : "info"}`;
+    selectedDetectedId = operation.id;
+    setCardActions(operation);
 
     detailContent.innerHTML = `
         <div class="detail-block">
@@ -132,6 +161,46 @@ function renderDetail(detail) {
             <pre class="comment-box">${escapeHtml(ai.recommendation || "Рекомендация ИИ отсутствует.")}</pre>
         </div>
     `;
+}
+
+async function runAction(id, action) {
+    if (!id) {
+        return;
+    }
+    const isArchive = action === "archive";
+    detailTitle.textContent = `Выявленная операция #${id}`;
+    detailStatus.textContent = isArchive ? "перенос в архив" : "отправка";
+    detailStatus.className = "status-pill warning";
+    setCardButtonsDisabled(true);
+    try {
+        const result = isArchive
+            ? await archiveDetectedOperation(id)
+            : await sendDetectedOperation(id);
+        detailStatus.textContent = kfmStatusText(Number(result.send_to_kfm_bool));
+        detailStatus.className = Number(result.send_to_kfm_bool) === 1 ? "status-pill success" : "status-pill warning";
+        await loadDetected();
+        await openDetail(id);
+    } catch (error) {
+        detailStatus.textContent = "ошибка отправки";
+        detailStatus.className = "status-pill danger";
+        detailContent.innerHTML = `<div class="empty-table-cell">${escapeHtml(error.message)}</div>`;
+        await loadDetected();
+        setCardActions({ id, p_sendtokfmbool: 3 });
+    }
+}
+
+function setCardActions(operation) {
+    const id = operation?.id || selectedDetectedId;
+    archiveButton.dataset.id = id || "";
+    sendButton.dataset.id = id || "";
+    const status = operation ? kfmStatusValue(operation) : null;
+    archiveButton.disabled = !id || status === 2;
+    sendButton.disabled = !id || status === 1;
+}
+
+function setCardButtonsDisabled(disabled) {
+    archiveButton.disabled = disabled;
+    sendButton.disabled = disabled;
 }
 
 function field(label, value) {
@@ -176,6 +245,8 @@ function escapeHtml(value) {
 
 document.getElementById("applyDetectedFilters").addEventListener("click", loadDetected);
 document.getElementById("detectedRefreshButton").addEventListener("click", loadDetected);
+archiveButton.addEventListener("click", () => runAction(archiveButton.dataset.id || selectedDetectedId, "archive"));
+sendButton.addEventListener("click", () => runAction(sendButton.dataset.id || selectedDetectedId, "send"));
 ["detectedScenarioCode", "detectedStatus", "detectedClient", "detectedOperationId"].forEach((id) => {
     document.getElementById(id).addEventListener("keydown", (event) => {
         if (event.key === "Enter") {

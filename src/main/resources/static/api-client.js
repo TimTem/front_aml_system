@@ -105,9 +105,11 @@ window.COMPLIANCE_API = {
             }
         });
         const suffix = searchParams.toString() ? `?${searchParams}` : "";
-        return fetchJson(amlUrl(`/api/aml/detected${suffix}`));
+        return fetchJson(`/api/aml/detected${suffix}`);
     },
-    getDetectedDetail: (id) => fetchJson(amlUrl(`/api/aml/detected/${encodeURIComponent(id)}`)),
+    getDetectedDetail: (id) => fetchJson(`/api/aml/detected/${encodeURIComponent(id)}`),
+    archiveDetectedOperation: (id) => sendJson(`/api/aml/detected/${encodeURIComponent(id)}/archive`, "POST"),
+    sendDetectedOperation: (id) => sendJson(`/api/aml/detected/${encodeURIComponent(id)}/send-to-kfm`, "POST"),
     formatAmount,
     operationStatus,
     toBoolean,

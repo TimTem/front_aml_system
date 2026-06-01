@@ -762,6 +762,7 @@ tr.is-hidden {
     margin: 8px 0 0;
     color: var(--muted);
     line-height: 1.45;
+    overflow-wrap: anywhere;
 }
 
 .dense-table th {
@@ -810,6 +811,17 @@ tr.is-hidden {
     color: #ffffff;
     border-color: var(--red);
     background: var(--red);
+}
+
+.row-open-button:disabled {
+    cursor: default;
+    opacity: 0.52;
+}
+
+.row-open-button:disabled:hover {
+    color: var(--red-dark);
+    border-color: var(--red-line);
+    background: #ffffff;
 }
 
 .operation-details {
@@ -1456,7 +1468,27 @@ tr.is-hidden {
 }
 
 .detected-table {
-    min-width: 1420px;
+    min-width: 1340px;
+}
+
+.detected-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.detected-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.detected-card-actions .row-open-button {
+    white-space: nowrap;
 }
 
 .detected-detail-grid {
@@ -1917,6 +1949,20 @@ tr.is-hidden {
     gap: 8px;
 }
 
+.flow-stats .stat-pill {
+    max-width: 100%;
+    border-radius: 14px;
+    justify-content: flex-start;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+}
+
+.flow-stats .stat-pill b {
+    flex-shrink: 0;
+    margin-right: 4px;
+}
+
 .flow-workspace {
     min-height: 640px;
     display: grid;
@@ -2143,6 +2189,15 @@ tr.is-hidden {
     line-height: 1.35;
 }
 
+.flow-timeline-item em {
+    color: var(--text);
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 750;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
 .json-drawer {
     padding: 0;
 }
@@ -2218,6 +2273,10 @@ tr.is-hidden {
     .flow-detail-panel,
     .flow-workspace {
         min-height: 460px;
+    }
+
+    .flow-stats .stat-pill {
+        width: 100%;
     }
 
     .algorithm-summary,

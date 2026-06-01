@@ -38,6 +38,10 @@ public class DatabaseQueryService {
     private final String clientContactsTable;
     private final String clientAddressTable;
     private final String countryTable;
+    private final String suspiciousOperationsTable;
+    private final String suspiciousMembersTable;
+    private final String aiReviewsTable;
+    private final String suspiciousKfmStatusColumn;
 
     public DatabaseQueryService(
             @Value("${spring.datasource.url:}") String url,
@@ -49,7 +53,11 @@ public class DatabaseQueryService {
             @Value("${app.db.clients-table:clients}") String clientsTable,
             @Value("${app.db.client-contacts-table:client_contacts}") String clientContactsTable,
             @Value("${app.db.client-address-table:client_address}") String clientAddressTable,
-            @Value("${app.db.country-table:tb_dict_country}") String countryTable
+            @Value("${app.db.country-table:tb_dict_country}") String countryTable,
+            @Value("${app.db.suspicious-operations-table:tb_suspiciousoperations}") String suspiciousOperationsTable,
+            @Value("${app.db.suspicious-members-table:tb_susp_members}") String suspiciousMembersTable,
+            @Value("${app.db.ai-reviews-table:aml_ai_reviews}") String aiReviewsTable,
+            @Value("${app.db.suspicious-kfm-status-column:p_sendtokfmbool}") String suspiciousKfmStatusColumn
     ) {
         this.url = url;
         this.username = username;
@@ -61,6 +69,10 @@ public class DatabaseQueryService {
         this.clientContactsTable = requireSafeTableName(clientContactsTable);
         this.clientAddressTable = requireSafeTableName(clientAddressTable);
         this.countryTable = requireSafeTableName(countryTable);
+        this.suspiciousOperationsTable = requireSafeTableName(suspiciousOperationsTable);
+        this.suspiciousMembersTable = requireSafeTableName(suspiciousMembersTable);
+        this.aiReviewsTable = requireSafeTableName(aiReviewsTable);
+        this.suspiciousKfmStatusColumn = requireSafeColumnName(suspiciousKfmStatusColumn);
     }
 
     public String operationsSource() {
@@ -122,6 +134,21 @@ public class DatabaseQueryService {
         return queryOne("select * from " + clientsTable + " where id = ?", clientCardId);
     }
 
+    public List<Map<String, Object>> findClientsByKey(String clientKey, int limit) {
+        String exact = clientKey == null ? "" : clientKey.trim().toLowerCase(Locale.ROOT);
+        String like = "%" + exact + "%";
+        return query("""
+                select *
+                  from %s
+                 where lower(coalesce(cast(id as text), '')) = ?
+                    or lower(coalesce(idn, '')) = ?
+                    or lower(coalesce(aml_idn, '')) = ?
+                    or lower(coalesce(full_name, '')) like ?
+                 order by id
+                 limit ?
+                """.formatted(clientsTable), exact, exact, exact, like, limit);
+    }
+
     public List<Map<String, Object>> findClients() {
         return query(clientsSource());
     }
@@ -144,6 +171,135 @@ public class DatabaseQueryService {
 
     public List<Map<String, Object>> findCountries() {
         return query(countrySource());
+    }
+
+    public List<Map<String, Object>> findSuspiciousOperations(
+            String dateFrom,
+            String dateTo,
+            String scenarioCode,
+            String status,
+            String client,
+            String operationId
+    ) {
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("""
+                select s.*,
+                       coalesce(s.p_date_insert, s.changedate, s.p_mess_date) as detected_at,
+                       ai.risk_level as ai_risk_level,
+                       ai.comment as ai_comment,
+                       ai.status as ai_status
+                  from %s s
+                  left join lateral (
+                       select r.risk_level, r.comment, r.status
+                         from %s r
+                        where r.suspicious_operation_id = s.id
+                        order by r.created_at desc nulls last, r.id desc
+                        limit 1
+                  ) ai on true
+                 where 1 = 1
+                """.formatted(suspiciousOperationsTable, aiReviewsTable));
+
+        if (StringUtils.hasText(dateFrom)) {
+            sql.append(" and cast(coalesce(s.p_date_insert, s.changedate, s.p_mess_date) as date) >= cast(? as date)");
+            params.add(dateFrom.trim());
+        }
+        if (StringUtils.hasText(dateTo)) {
+            sql.append(" and cast(coalesce(s.p_date_insert, s.changedate, s.p_mess_date) as date) <= cast(? as date)");
+            params.add(dateTo.trim());
+        }
+        if (StringUtils.hasText(scenarioCode)) {
+            sql.append("""
+                     and (
+                         cast(s.p_suspicioustypecode as text) = ?
+                         or cast(s.p_criteriafirst as text) = ?
+                         or cast(s.p_criteriasecond as text) = ?
+                         or cast(s.p_criteriathird as text) = ?
+                     )
+                    """);
+            String value = scenarioCode.trim();
+            params.add(value);
+            params.add(value);
+            params.add(value);
+            params.add(value);
+        }
+        if (StringUtils.hasText(status)) {
+            sql.append(" and cast(s.").append(suspiciousKfmStatusColumn).append(" as text) = ?");
+            params.add(status.trim());
+        }
+        if (StringUtils.hasText(client)) {
+            sql.append("""
+                     and exists (
+                         select 1
+                           from %s m
+                          where m.p_suspiciousoperationid = s.id
+                            and (
+                                lower(coalesce(m.p_clientid, '')) like ?
+                                or lower(coalesce(m.p_bsclientid, '')) like ?
+                                or lower(coalesce(m.p_name, '')) like ?
+                                or lower(coalesce(cast(m.client_card_id as text), '')) = ?
+                            )
+                     )
+                    """.formatted(suspiciousMembersTable));
+            String normalized = client.trim().toLowerCase(Locale.ROOT);
+            String like = "%" + normalized + "%";
+            params.add(like);
+            params.add(like);
+            params.add(like);
+            params.add(normalized);
+        }
+        if (StringUtils.hasText(operationId)) {
+            sql.append("""
+                     and (
+                         lower(coalesce(s.p_bankoperationid, '')) = ?
+                         or lower(coalesce(cast(s.p_offlineoperationid as text), '')) = ?
+                         or lower(coalesce(cast(s.id as text), '')) = ?
+                     )
+                    """);
+            String value = operationId.trim().toLowerCase(Locale.ROOT);
+            params.add(value);
+            params.add(value);
+            params.add(value);
+        }
+
+        sql.append(" order by coalesce(s.p_date_insert, s.changedate, s.p_mess_date) desc nulls last, s.id desc limit 500");
+        return query(sql.toString(), params.toArray());
+    }
+
+    public Optional<Map<String, Object>> findSuspiciousOperation(Object suspiciousOperationId) {
+        return queryOne("""
+                select s.*,
+                       coalesce(s.p_date_insert, s.changedate, s.p_mess_date) as detected_at
+                  from %s s
+                 where s.id = ?
+                """.formatted(suspiciousOperationsTable), suspiciousOperationId);
+    }
+
+    public List<Map<String, Object>> findSuspiciousMembers(Object suspiciousOperationId) {
+        return query("""
+                select *
+                  from %s
+                 where p_suspiciousoperationid = ?
+                 order by p_clientrole, id
+                """.formatted(suspiciousMembersTable), suspiciousOperationId);
+    }
+
+    public List<Map<String, Object>> findAiReviews(Object suspiciousOperationId) {
+        return query("""
+                select *
+                  from %s
+                 where suspicious_operation_id = ?
+                 order by created_at desc nulls last, id desc
+                """.formatted(aiReviewsTable), suspiciousOperationId);
+    }
+
+    public int updateSuspiciousKfmStatus(Object suspiciousOperationId, int status) {
+        return update("""
+                update %s
+                   set %s = ?,
+                       p_date_update = now(),
+                       changedate = now()
+                 where id = ?
+                """.formatted(suspiciousOperationsTable, suspiciousKfmStatusColumn), status, suspiciousOperationId);
     }
 
     public List<Map<String, Object>> findOperationsByClientKey(String clientKey, int limit) {
@@ -182,23 +338,39 @@ public class DatabaseQueryService {
 
         String placeholders = normalized.stream().map(ignored -> "?").collect(Collectors.joining(", "));
         List<Object> params = new ArrayList<>();
-        params.addAll(normalized);
-        params.addAll(normalized);
-        params.addAll(normalized);
-        params.addAll(normalized);
+        for (int index = 0; index < 8; index++) {
+            params.addAll(normalized);
+        }
         params.add(limit);
 
         return query("""
                 select o.*
                   from %s o
                   join %s m on m.operation_id = o.id
+                  left join %s c on c.id = m.client_card_id
                  where lower(coalesce(cast(m.client_card_id as text), '')) in (%s)
                     or lower(coalesce(m.clientid, '')) in (%s)
-                    or lower(coalesce(m.account, '')) in (%s)
                     or lower(coalesce(m.bsclientid, '')) in (%s)
+                    or lower(coalesce(m.name, '')) in (%s)
+                    or lower(coalesce(cast(c.id as text), '')) in (%s)
+                    or lower(coalesce(c.idn, '')) in (%s)
+                    or lower(coalesce(c.aml_idn, '')) in (%s)
+                    or lower(coalesce(c.full_name, '')) in (%s)
                  order by coalesce(o.operationdatetime, o.date_insert, o.changedate), o.id
                  limit ?
-                """.formatted(operationsTable, membersTable, placeholders, placeholders, placeholders, placeholders),
+                """.formatted(
+                        operationsTable,
+                        membersTable,
+                        clientsTable,
+                        placeholders,
+                        placeholders,
+                        placeholders,
+                        placeholders,
+                        placeholders,
+                        placeholders,
+                        placeholders,
+                        placeholders
+                ),
                 params.toArray());
     }
 
@@ -234,6 +406,22 @@ public class DatabaseQueryService {
             try (ResultSet resultSet = statement.executeQuery()) {
                 return mapRows(resultSet);
             }
+        } catch (SQLException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Ошибка выполнения SQL: " + sql,
+                    exception
+            );
+        }
+    }
+
+    private int update(String sql, Object... params) {
+        try (Connection connection = openConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                statement.setObject(i + 1, params[i]);
+            }
+            return statement.executeUpdate();
         } catch (SQLException exception) {
             throw new ResponseStatusException(
                     HttpStatus.INTERNAL_SERVER_ERROR,
@@ -306,5 +494,12 @@ public class DatabaseQueryService {
             throw new IllegalArgumentException("Некорректное имя таблицы: " + tableName);
         }
         return tableName;
+    }
+
+    private String requireSafeColumnName(String columnName) {
+        if (!StringUtils.hasText(columnName) || !columnName.matches("[A-Za-z0-9_]+")) {
+            throw new IllegalArgumentException("Некорректное имя колонки: " + columnName);
+        }
+        return columnName;
     }
 }

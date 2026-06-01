@@ -20,6 +20,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class ClientFlowGraphService {
+    private static final int MAX_TRACE_DEPTH = 8;
+
     private final DatabaseQueryService databaseQueryService;
 
     public ClientFlowGraphService(DatabaseQueryService databaseQueryService) {
@@ -28,36 +30,22 @@ public class ClientFlowGraphService {
 
     public Map<String, Object> buildClientFlow(String clientKey, int requestedLimit, boolean includeLinked) {
         if (!StringUtils.hasText(clientKey)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Укажите ID клиента, ИИН/БИН, счет или имя.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Укажите ИИН/БИН или идентификатор клиента.");
         }
 
         int limit = Math.max(20, Math.min(requestedLimit, 500));
         List<String> searchKeys = expandClientKeys(clientKey);
-        List<Map<String, Object>> anchorOperations = new ArrayList<>();
-        for (String searchKey : searchKeys) {
-            mergeOperations(anchorOperations, databaseQueryService.findOperationsByClientKey(searchKey, limit));
-        }
-        anchorOperations = deduplicate(anchorOperations);
-        List<Map<String, Object>> operations = new ArrayList<>(anchorOperations);
-        operations = operations.stream()
-                .sorted(operationComparator())
-                .limit(limit)
-                .toList();
+        List<OperationBundle> operationTrail = traceMoneyTrail(searchKeys, limit);
 
-        List<Map<String, Object>> members = databaseQueryService.findMembersForOperations(operationIds(operations));
-        Map<String, List<Map<String, Object>>> membersByOperation = members.stream()
-                .collect(Collectors.groupingBy(member -> key(member.get("operation_id")), LinkedHashMap::new, Collectors.toList()));
-        Set<String> anchorOperationIds = anchorOperations.stream()
-                .map(operation -> key(operation.get("id")))
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-
-        GraphBuilder builder = new GraphBuilder(clientKey, searchKeys, anchorOperationIds);
-        for (int index = 0; index < operations.size(); index++) {
-            Map<String, Object> operation = operations.get(index);
-            List<Map<String, Object>> operationMembers = membersByOperation.getOrDefault(key(operation.get("id")), List.of());
-            builder.addOperation(operation, operationMembers, index);
+        if (operationTrail.isEmpty()) {
+            operationTrail = directOperations(searchKeys, limit);
         }
-        builder.addChronologyLinks();
+
+        GraphBuilder builder = new GraphBuilder(clientKey, searchKeys);
+        for (int index = 0; index < operationTrail.size(); index++) {
+            OperationBundle bundle = operationTrail.get(index);
+            builder.addOperation(bundle.operation(), bundle.members(), index);
+        }
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("query", clientKey);
@@ -67,6 +55,129 @@ public class ClientFlowGraphService {
         response.put("operations", builder.operations);
         response.put("timeline", builder.timeline);
         return response;
+    }
+
+    private List<OperationBundle> traceMoneyTrail(List<String> searchKeys, int limit) {
+        Map<String, OperationBundle> included = new LinkedHashMap<>();
+        Map<String, FrontierParticipant> frontier = new LinkedHashMap<>();
+        Map<String, String> processedActiveFrom = new LinkedHashMap<>();
+        String rootKey = "root:" + searchKeys.stream().map(this::normalize).collect(Collectors.joining("|"));
+        frontier.put(rootKey, new FrontierParticipant(rootKey, searchKeys, "", 0));
+
+        for (int depth = 0; depth < MAX_TRACE_DEPTH && !frontier.isEmpty() && included.size() < limit; depth++) {
+            List<FrontierParticipant> current = frontier.values().stream()
+                    .filter(participant -> shouldProcessParticipant(participant, processedActiveFrom))
+                    .toList();
+            frontier.clear();
+            if (current.isEmpty()) {
+                break;
+            }
+
+            List<String> queryKeys = current.stream()
+                    .flatMap(participant -> participant.identifiers().stream())
+                    .filter(StringUtils::hasText)
+                    .distinct()
+                    .toList();
+            if (queryKeys.isEmpty()) {
+                break;
+            }
+
+            List<Map<String, Object>> operations = deduplicate(
+                    databaseQueryService.findOperationsByParticipantIdentifiers(queryKeys, Math.max(limit, 100))
+            ).stream()
+                    .sorted(operationComparator())
+                    .toList();
+            Map<String, List<Map<String, Object>>> membersByOperation = groupMembersByOperation(operations);
+
+            for (Map<String, Object> operation : operations) {
+                if (included.size() >= limit) {
+                    break;
+                }
+
+                String operationDate = operationDate(operation);
+                List<Map<String, Object>> members = membersByOperation.getOrDefault(key(operation.get("id")), List.of());
+                List<Map<String, Object>> senders = senderMembers(members);
+                List<Map<String, Object>> receivers = receiverMembers(members);
+
+                Optional<FrontierParticipant> sourceParticipant = current.stream()
+                        .filter(participant -> isOnOrAfter(operationDate, participant.activeFrom()))
+                        .filter(participant -> senders.stream().anyMatch(sender -> memberMatches(sender, participant.identifiers())))
+                        .min(Comparator.comparingInt(FrontierParticipant::level));
+                if (sourceParticipant.isEmpty()) {
+                    continue;
+                }
+
+                String operationId = key(operation.get("id"));
+                included.putIfAbsent(operationId, new OperationBundle(operation, members));
+
+                for (Map<String, Object> receiver : receivers) {
+                    List<String> receiverIdentifiers = participantIdentifiers(receiver);
+                    if (receiverIdentifiers.isEmpty()) {
+                        continue;
+                    }
+                    String participantKey = participantCanonicalKey(receiver);
+                    FrontierParticipant nextParticipant = new FrontierParticipant(
+                            participantKey,
+                            receiverIdentifiers,
+                            operationDate,
+                            sourceParticipant.get().level() + 2
+                    );
+                    frontier.merge(participantKey, nextParticipant, this::earlierFrontierParticipant);
+                }
+            }
+        }
+
+        return included.values().stream()
+                .sorted(Comparator.comparing((OperationBundle bundle) -> operationDate(bundle.operation()))
+                        .thenComparing(bundle -> key(bundle.operation().get("id"))))
+                .limit(limit)
+                .toList();
+    }
+
+    private boolean shouldProcessParticipant(FrontierParticipant participant, Map<String, String> processedActiveFrom) {
+        String previousActiveFrom = processedActiveFrom.get(participant.canonicalKey());
+        if (previousActiveFrom != null && isOnOrAfter(participant.activeFrom(), previousActiveFrom)) {
+            return false;
+        }
+        processedActiveFrom.put(participant.canonicalKey(), participant.activeFrom());
+        return true;
+    }
+
+    private FrontierParticipant earlierFrontierParticipant(FrontierParticipant current, FrontierParticipant incoming) {
+        if (isBefore(incoming.activeFrom(), current.activeFrom())) {
+            return incoming;
+        }
+        if (incoming.activeFrom().equals(current.activeFrom()) && incoming.level() < current.level()) {
+            return incoming;
+        }
+        return current;
+    }
+
+    private List<OperationBundle> directOperations(List<String> searchKeys, int limit) {
+        List<Map<String, Object>> operations = new ArrayList<>();
+        for (String searchKey : searchKeys) {
+            mergeOperations(operations, databaseQueryService.findOperationsByClientKey(searchKey, limit));
+        }
+        return bundleOperations(deduplicate(operations).stream()
+                .sorted(operationComparator())
+                .limit(limit)
+                .toList());
+    }
+
+    private List<OperationBundle> bundleOperations(List<Map<String, Object>> operations) {
+        Map<String, List<Map<String, Object>>> membersByOperation = groupMembersByOperation(operations);
+        return operations.stream()
+                .map(operation -> new OperationBundle(
+                        operation,
+                        membersByOperation.getOrDefault(key(operation.get("id")), List.of())
+                ))
+                .toList();
+    }
+
+    private Map<String, List<Map<String, Object>>> groupMembersByOperation(List<Map<String, Object>> operations) {
+        List<Map<String, Object>> members = databaseQueryService.findMembersForOperations(operationIds(operations));
+        return members.stream()
+                .collect(Collectors.groupingBy(member -> key(member.get("operation_id")), LinkedHashMap::new, Collectors.toList()));
     }
 
     private List<Object> operationIds(List<Map<String, Object>> operations) {
@@ -80,6 +191,12 @@ public class ClientFlowGraphService {
     private List<String> expandClientKeys(String clientKey) {
         Set<String> keys = new LinkedHashSet<>();
         addIdentifier(keys, clientKey);
+        for (Map<String, Object> client : databaseQueryService.findClientsByKey(clientKey, 10)) {
+            addIdentifier(keys, client.get("id"));
+            addIdentifier(keys, client.get("idn"));
+            addIdentifier(keys, client.get("aml_idn"));
+            addIdentifier(keys, client.get("full_name"));
+        }
         parseLong(clientKey).ifPresent(clientId ->
                 databaseQueryService.findClient(clientId).ifPresent(client -> {
                     addIdentifier(keys, client.get("id"));
@@ -109,14 +226,14 @@ public class ClientFlowGraphService {
         return new ArrayList<>(byId.values());
     }
 
-    private List<String> participantIdentifiers(List<Map<String, Object>> members) {
+    private List<String> participantIdentifiers(Map<String, Object> member) {
         Set<String> identifiers = new LinkedHashSet<>();
-        for (Map<String, Object> member : members) {
+        addIdentifier(identifiers, member.get("clientid"));
+        addIdentifier(identifiers, member.get("bsclientid"));
+        if (identifiers.isEmpty()) {
             addIdentifier(identifiers, member.get("client_card_id"));
-            addIdentifier(identifiers, member.get("clientid"));
-            addIdentifier(identifiers, member.get("bsclientid"));
-            addIdentifier(identifiers, member.get("account"));
         }
+        addIdentifier(identifiers, member.get("name"));
         return new ArrayList<>(identifiers);
     }
 
@@ -139,8 +256,64 @@ public class ClientFlowGraphService {
 
     private Comparator<Map<String, Object>> operationComparator() {
         return Comparator
-                .comparing((Map<String, Object> operation) -> text(firstPresent(operation, "operationdatetime", "date_insert", "changedate")))
+                .comparing(this::operationDate)
                 .thenComparing(operation -> text(operation.get("id")));
+    }
+
+    private List<Map<String, Object>> senderMembers(List<Map<String, Object>> members) {
+        List<Map<String, Object>> senders = members.stream().filter(this::isSender).toList();
+        if (senders.isEmpty() && members.size() > 1) {
+            return List.of(members.get(0));
+        }
+        return senders;
+    }
+
+    private List<Map<String, Object>> receiverMembers(List<Map<String, Object>> members) {
+        List<Map<String, Object>> receivers = members.stream().filter(this::isReceiver).toList();
+        if (receivers.isEmpty() && members.size() > 1) {
+            return members.subList(1, members.size());
+        }
+        return receivers;
+    }
+
+    private boolean memberMatches(Map<String, Object> member, List<String> identifiers) {
+        Set<String> normalizedIdentifiers = identifiers.stream()
+                .map(this::normalize)
+                .filter(StringUtils::hasText)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        boolean primaryMatch = values(member.get("clientid"), member.get("bsclientid"), member.get("name"))
+                .stream()
+                .map(this::normalize)
+                .anyMatch(normalizedIdentifiers::contains);
+        if (primaryMatch) {
+            return true;
+        }
+        if (StringUtils.hasText(text(member.get("clientid"))) || StringUtils.hasText(text(member.get("bsclientid")))) {
+            return false;
+        }
+        return normalizedIdentifiers.contains(normalize(member.get("client_card_id")));
+    }
+
+    private boolean isSender(Map<String, Object> member) {
+        return "1".equals(text(member.get("clientrole")));
+    }
+
+    private boolean isReceiver(Map<String, Object> member) {
+        return "2".equals(text(member.get("clientrole")));
+    }
+
+    private boolean isOnOrAfter(String date, String lowerBound) {
+        return !StringUtils.hasText(lowerBound) || !StringUtils.hasText(date) || date.compareTo(lowerBound) >= 0;
+    }
+
+    private boolean isBefore(String left, String right) {
+        if (!StringUtils.hasText(right)) {
+            return false;
+        }
+        if (!StringUtils.hasText(left)) {
+            return true;
+        }
+        return left.compareTo(right) < 0;
     }
 
     private Object firstPresent(Map<String, Object> record, String... fields) {
@@ -153,6 +326,34 @@ public class ClientFlowGraphService {
         return "";
     }
 
+    private BigDecimal amount(Map<String, Object> operation) {
+        Object value = firstPresent(operation, "baseamount", "currencyamount", "usdamount");
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(text(value).replace(" ", "").replace(",", "."));
+        } catch (RuntimeException ignored) {
+            return BigDecimal.ZERO;
+        }
+    }
+
+    private String operationDate(Map<String, Object> operation) {
+        return text(firstPresent(operation, "operationdatetime", "date_insert", "changedate"));
+    }
+
+    private String method(Map<String, Object> operation) {
+        return firstText(operation.get("bsopertype"), operation.get("doctype"), operation.get("abisproduct"), "без типа");
+    }
+
+    private String participantCanonicalKey(Map<String, Object> member) {
+        String value = firstText(member.get("clientid"), member.get("bsclientid"), member.get("client_card_id"), member.get("name"), member.get("id"));
+        return normalize(value);
+    }
+
     private String key(Object value) {
         return value == null ? "" : String.valueOf(value);
     }
@@ -161,26 +362,54 @@ public class ClientFlowGraphService {
         return value == null ? "" : String.valueOf(value);
     }
 
+    private String firstText(Object... values) {
+        for (Object value : values) {
+            if (value != null && StringUtils.hasText(String.valueOf(value))) {
+                return String.valueOf(value);
+            }
+        }
+        return "";
+    }
+
+    private List<Object> values(Object... values) {
+        List<Object> result = new ArrayList<>();
+        for (Object value : values) {
+            if (value != null) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    private String normalize(Object value) {
+        return value == null ? "" : String.valueOf(value).trim().toLowerCase(Locale.ROOT);
+    }
+
+    private record OperationBundle(Map<String, Object> operation, List<Map<String, Object>> members) {
+    }
+
+    private record FrontierParticipant(String canonicalKey, List<String> identifiers, String activeFrom, int level) {
+    }
+
     private final class GraphBuilder {
         private final String clientKey;
         private final Set<String> normalizedClientKeys;
-        private final Set<String> anchorOperationIds;
         private final Map<String, Map<String, Object>> nodes = new LinkedHashMap<>();
         private final List<Map<String, Object>> links = new ArrayList<>();
         private final List<Map<String, Object>> operations = new ArrayList<>();
         private final List<Map<String, Object>> timeline = new ArrayList<>();
-        private final Map<String, List<Map<String, Object>>> chronologyByParticipant = new LinkedHashMap<>();
+        private final Map<String, Integer> participantLevels = new LinkedHashMap<>();
         private final Set<String> linkKeys = new LinkedHashSet<>();
         private BigDecimal totalIn = BigDecimal.ZERO;
         private BigDecimal totalOut = BigDecimal.ZERO;
+        private BigDecimal trailTotal = BigDecimal.ZERO;
 
-        private GraphBuilder(String clientKey, List<String> searchKeys, Set<String> anchorOperationIds) {
+        private GraphBuilder(String clientKey, List<String> searchKeys) {
             this.clientKey = clientKey;
             this.normalizedClientKeys = searchKeys.stream()
-                    .map(this::normalize)
+                    .map(ClientFlowGraphService.this::normalize)
                     .filter(StringUtils::hasText)
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-            this.anchorOperationIds = anchorOperationIds;
         }
 
         private void addOperation(Map<String, Object> operation, List<Map<String, Object>> members, int index) {
@@ -188,56 +417,55 @@ public class ClientFlowGraphService {
             String operationNodeId = "operation:" + operationId;
             BigDecimal amount = amount(operation);
             String currency = text(operation.getOrDefault("currencycode", "KZT"));
-            List<Map<String, Object>> senders = members.stream().filter(this::isSender).toList();
-            List<Map<String, Object>> receivers = members.stream().filter(this::isReceiver).toList();
-            if (senders.isEmpty() && members.size() > 1) {
-                senders = List.of(members.get(0));
+            List<Map<String, Object>> senders = senderMembers(members);
+            List<Map<String, Object>> receivers = receiverMembers(members);
+            boolean anchor = members.stream().anyMatch(this::matchesClient);
+            int senderLevel = senderLevel(senders, anchor);
+            int operationLevel = senderLevel + 1;
+
+            for (Map<String, Object> sender : senders) {
+                addParticipantNode(sender, matchesClient(sender), senderLevel, index);
             }
-            if (receivers.isEmpty() && members.size() > 1) {
-                receivers = members.subList(1, members.size());
+            addNode(operationNodeId, "operation", operationLabel(operation), operationSubtitle(operation, amount, currency), operation, operationLevel, index, anchor);
+            for (Map<String, Object> receiver : receivers) {
+                addParticipantNode(receiver, matchesClient(receiver), operationLevel + 1, index);
             }
 
-            boolean anchor = anchorOperationIds.contains(operationId);
-            String direction = direction(members);
-            if ("IN".equals(direction)) {
-                totalIn = totalIn.add(amount);
-            } else if ("OUT".equals(direction)) {
-                totalOut = totalOut.add(amount);
+            for (Map<String, Object> sender : senders) {
+                addLink(participantId(sender), operationNodeId, "money", "отправитель", amount, currency, operationId);
             }
-
-            addNode(operationNodeId, "operation", operationLabel(operation), method(operation), operation, index, anchor);
-            for (Map<String, Object> member : members) {
-                addParticipantNodes(member, anchor && matchesClient(member));
-                addOwnershipLink(member);
-                addChronologyCandidate(member, operationNodeId, operation);
+            for (Map<String, Object> receiver : receivers) {
+                addLink(operationNodeId, participantId(receiver), "money", "получатель", amount, currency, operationId);
             }
-            if (!senders.isEmpty() && !receivers.isEmpty()) {
-                for (Map<String, Object> sender : senders) {
-                    addLink(accountOrParticipantId(sender), operationNodeId, "money", "списание", amount, currency, operationId);
-                }
-                for (Map<String, Object> receiver : receivers) {
-                    addLink(operationNodeId, accountOrParticipantId(receiver), "money", "зачисление", amount, currency, operationId);
-                }
-            } else {
+            if (senders.isEmpty() && receivers.isEmpty()) {
                 for (Map<String, Object> member : members) {
+                    addParticipantNode(member, matchesClient(member), operationLevel + 1, index);
                     addLink(participantId(member), operationNodeId, "participation", "участник", amount, currency, operationId);
                 }
             }
 
+            if (senders.stream().anyMatch(this::matchesClient)) {
+                totalOut = totalOut.add(amount);
+            }
+            if (receivers.stream().anyMatch(this::matchesClient)) {
+                totalIn = totalIn.add(amount);
+            }
+            trailTotal = trailTotal.add(amount);
+
             Map<String, Object> operationView = new LinkedHashMap<>();
             operationView.put("id", operationId);
             operationView.put("index", index + 1);
-            operationView.put("date", text(firstPresent(operation, "operationdatetime", "date_insert", "changedate")));
+            operationView.put("date", operationDate(operation));
             operationView.put("bankOperationId", text(operation.get("bankoperationid")));
             operationView.put("amount", amount);
             operationView.put("currency", currency);
             operationView.put("method", method(operation));
             operationView.put("purpose", text(operation.get("operationreason")));
-            operationView.put("direction", direction);
+            operationView.put("direction", direction(senders, receivers));
             operationView.put("anchor", anchor);
             operationView.put("sender", membersLabel(senders));
             operationView.put("receiver", membersLabel(receivers));
-            operationView.put("counterparty", counterpartyLabel(members));
+            operationView.put("counterparty", counterpartyLabel(senders, receivers));
             operationView.put("operation", operation);
             operationView.put("members", members);
             operations.add(operationView);
@@ -249,21 +477,31 @@ public class ClientFlowGraphService {
             timelineItem.put("date", operationView.get("date"));
             timelineItem.put("amount", amount);
             timelineItem.put("currency", currency);
-            timelineItem.put("direction", direction);
+            timelineItem.put("direction", operationView.get("direction"));
+            timelineItem.put("sender", operationView.get("sender"));
+            timelineItem.put("receiver", operationView.get("receiver"));
             timelineItem.put("counterparty", operationView.get("counterparty"));
             timelineItem.put("method", operationView.get("method"));
             timeline.add(timelineItem);
         }
 
-        private void addParticipantNodes(Map<String, Object> member, boolean focusClient) {
-            String type = focusClient ? "client" : "counterparty";
-            addNode(participantId(member), type, participantName(member), participantSubtitle(member), member, null, focusClient);
-            if (StringUtils.hasText(text(member.get("account")))) {
-                addNode(accountId(member), "account", text(member.get("account")), text(member.get("bankname")), member, null, focusClient);
-            }
+        private int senderLevel(List<Map<String, Object>> senders, boolean anchor) {
+            return senders.stream()
+                    .map(this::participantId)
+                    .map(participantLevels::get)
+                    .filter(Objects::nonNull)
+                    .min(Integer::compareTo)
+                    .orElse(anchor ? 0 : 0);
         }
 
-        private void addNode(String id, String type, String label, String subtitle, Map<String, Object> raw, Integer timelineIndex, boolean focus) {
+        private void addParticipantNode(Map<String, Object> member, boolean focusClient, int level, int row) {
+            String type = focusClient ? "client" : "participant";
+            String id = participantId(member);
+            participantLevels.merge(id, level, Math::min);
+            addNode(id, type, participantName(member), participantSubtitle(member), member, level, row, focusClient);
+        }
+
+        private void addNode(String id, String type, String label, String subtitle, Map<String, Object> raw, int level, int row, boolean focus) {
             Map<String, Object> node = nodes.get(id);
             if (node == null) {
                 node = new LinkedHashMap<>();
@@ -272,55 +510,31 @@ public class ClientFlowGraphService {
                 node.put("label", emptyToDash(label));
                 node.put("subtitle", emptyToDash(subtitle));
                 node.put("focus", focus);
-                node.put("timelineIndex", timelineIndex);
+                node.put("level", level);
+                node.put("row", row);
                 node.put("raw", raw);
                 nodes.put(id, node);
-            } else if (focus) {
+                return;
+            }
+
+            if (focus) {
                 node.put("type", "client");
                 node.put("focus", true);
             }
-        }
-
-        private void addOwnershipLink(Map<String, Object> member) {
-            if (StringUtils.hasText(text(member.get("account")))) {
-                addLink(participantId(member), accountId(member), "account", "счет", BigDecimal.ZERO, "", key(member.get("operation_id")));
-            }
-        }
-
-        private void addChronologyCandidate(Map<String, Object> member, String operationNodeId, Map<String, Object> operation) {
-            String participantKey = firstText(member.get("account"), member.get("clientid"), member.get("client_card_id"), member.get("name"));
-            if (!StringUtils.hasText(participantKey)) {
-                return;
-            }
-            Map<String, Object> candidate = new LinkedHashMap<>();
-            candidate.put("participantKey", participantKey);
-            candidate.put("operationNodeId", operationNodeId);
-            candidate.put("operationId", key(operation.get("id")));
-            candidate.put("date", text(firstPresent(operation, "operationdatetime", "date_insert", "changedate")));
-            chronologyByParticipant.computeIfAbsent(participantKey, ignored -> new ArrayList<>()).add(candidate);
-        }
-
-        private void addChronologyLinks() {
-            for (List<Map<String, Object>> candidates : chronologyByParticipant.values()) {
-                candidates.sort(Comparator.comparing(candidate -> text(candidate.get("date"))));
-                for (int index = 1; index < candidates.size(); index++) {
-                    String source = text(candidates.get(index - 1).get("operationNodeId"));
-                    String target = text(candidates.get(index).get("operationNodeId"));
-                    if (!source.equals(target)) {
-                        addLink(source, target, "chronology", "следующая операция", BigDecimal.ZERO, "", text(candidates.get(index).get("operationId")));
-                    }
-                }
-            }
+            node.put("level", Math.min(numberValue(node.get("level")), level));
+            node.put("row", Math.min(numberValue(node.get("row")), row));
         }
 
         private Map<String, Object> summary() {
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("clientKey", clientKey);
             summary.put("operationCount", operations.size());
+            summary.put("participantCount", nodes.values().stream().filter(node -> !"operation".equals(node.get("type"))).count());
             summary.put("nodeCount", nodes.size());
             summary.put("linkCount", links.size());
             summary.put("totalIn", totalIn);
             summary.put("totalOut", totalOut);
+            summary.put("trailTotal", trailTotal);
             summary.put("firstOperationDate", timeline.isEmpty() ? null : timeline.get(0).get("date"));
             summary.put("lastOperationDate", timeline.isEmpty() ? null : timeline.get(timeline.size() - 1).get("date"));
             return summary;
@@ -346,69 +560,36 @@ public class ClientFlowGraphService {
             links.add(link);
         }
 
-        private String direction(List<Map<String, Object>> members) {
-            boolean sender = members.stream().anyMatch(member -> matchesClient(member) && isSender(member));
-            boolean receiver = members.stream().anyMatch(member -> matchesClient(member) && isReceiver(member));
-            if (sender) {
+        private String direction(List<Map<String, Object>> senders, List<Map<String, Object>> receivers) {
+            if (senders.stream().anyMatch(this::matchesClient)) {
                 return "OUT";
             }
-            if (receiver) {
+            if (receivers.stream().anyMatch(this::matchesClient)) {
                 return "IN";
             }
-            return members.stream().anyMatch(this::matchesClient) ? "PARTICIPATION" : "LINKED";
+            return "LINKED";
         }
 
         private boolean matchesClient(Map<String, Object> member) {
-            boolean exactMatch = values(member.get("client_card_id"), member.get("clientid"), member.get("bsclientid"), member.get("account"))
+            boolean primaryMatch = values(member.get("clientid"), member.get("bsclientid"), member.get("name"))
                     .stream()
-                    .map(this::normalize)
+                    .map(ClientFlowGraphService.this::normalize)
                     .anyMatch(normalizedClientKeys::contains);
-            if (exactMatch) {
+            if (primaryMatch) {
                 return true;
             }
-            String name = normalize(member.get("name"));
-            return normalizedClientKeys.stream()
-                    .filter(key -> key.length() > 2)
-                    .anyMatch(name::contains);
-        }
-
-        private boolean isSender(Map<String, Object> member) {
-            return "1".equals(text(member.get("clientrole")));
-        }
-
-        private boolean isReceiver(Map<String, Object> member) {
-            return "2".equals(text(member.get("clientrole")));
-        }
-
-        private BigDecimal amount(Map<String, Object> operation) {
-            Object value = firstPresent(operation, "baseamount", "currencyamount", "usdamount");
-            if (value instanceof BigDecimal decimal) {
-                return decimal;
+            if (StringUtils.hasText(text(member.get("clientid"))) || StringUtils.hasText(text(member.get("bsclientid")))) {
+                return false;
             }
-            if (value instanceof Number number) {
-                return BigDecimal.valueOf(number.doubleValue());
-            }
-            try {
-                return new BigDecimal(text(value).replace(" ", "").replace(",", "."));
-            } catch (RuntimeException ignored) {
-                return BigDecimal.ZERO;
-            }
+            return normalizedClientKeys.contains(normalize(member.get("client_card_id")));
         }
 
         private String participantId(Map<String, Object> member) {
-            return "participant:" + normalize(firstText(member.get("client_card_id"), member.get("clientid"), member.get("bsclientid"), member.get("name"), member.get("id")));
-        }
-
-        private String accountId(Map<String, Object> member) {
-            return "account:" + normalize(member.get("account"));
-        }
-
-        private String accountOrParticipantId(Map<String, Object> member) {
-            return StringUtils.hasText(text(member.get("account"))) ? accountId(member) : participantId(member);
+            return "participant:" + participantCanonicalKey(member);
         }
 
         private String participantName(Map<String, Object> member) {
-            return firstText(member.get("name"), member.get("clientid"), member.get("client_card_id"), member.get("account"));
+            return firstText(member.get("name"), member.get("clientid"), member.get("client_card_id"));
         }
 
         private String participantSubtitle(Map<String, Object> member) {
@@ -416,11 +597,11 @@ public class ClientFlowGraphService {
             if (StringUtils.hasText(text(member.get("clientid")))) {
                 parts.add(text(member.get("clientid")));
             }
-            if (StringUtils.hasText(text(member.get("bankname")))) {
-                parts.add(text(member.get("bankname")));
-            }
             if (StringUtils.hasText(text(member.get("countrycode")))) {
                 parts.add(text(member.get("countrycode")));
+            }
+            if (StringUtils.hasText(text(member.get("bankname")))) {
+                parts.add(text(member.get("bankname")));
             }
             return String.join(" · ", parts);
         }
@@ -430,8 +611,8 @@ public class ClientFlowGraphService {
             return "Операция " + id;
         }
 
-        private String method(Map<String, Object> operation) {
-            return firstText(operation.get("bsopertype"), operation.get("doctype"), operation.get("abisproduct"), "без типа");
+        private String operationSubtitle(Map<String, Object> operation, BigDecimal amount, String currency) {
+            return formatPlainAmount(amount) + " " + currency + " · " + method(operation);
         }
 
         private String membersLabel(List<Map<String, Object>> members) {
@@ -442,41 +623,34 @@ public class ClientFlowGraphService {
                     .collect(Collectors.joining(", "));
         }
 
-        private String counterpartyLabel(List<Map<String, Object>> members) {
-            String counterparty = members.stream()
+        private String counterpartyLabel(List<Map<String, Object>> senders, List<Map<String, Object>> receivers) {
+            String receiver = receivers.stream()
                     .filter(member -> !matchesClient(member))
                     .map(this::participantName)
                     .filter(StringUtils::hasText)
                     .findFirst()
                     .orElse("");
-            return StringUtils.hasText(counterparty) ? counterparty : membersLabel(members);
-        }
-
-        private String firstText(Object... values) {
-            for (Object value : values) {
-                if (value != null && StringUtils.hasText(String.valueOf(value))) {
-                    return String.valueOf(value);
-                }
+            if (StringUtils.hasText(receiver)) {
+                return receiver;
             }
-            return "";
-        }
-
-        private List<Object> values(Object... values) {
-            List<Object> result = new ArrayList<>();
-            for (Object value : values) {
-                if (value != null) {
-                    result.add(value);
-                }
-            }
-            return result;
-        }
-
-        private String normalize(Object value) {
-            return value == null ? "" : String.valueOf(value).trim().toLowerCase(Locale.ROOT);
+            return senders.stream()
+                    .filter(member -> !matchesClient(member))
+                    .map(this::participantName)
+                    .filter(StringUtils::hasText)
+                    .findFirst()
+                    .orElse(membersLabel(receivers));
         }
 
         private String emptyToDash(String value) {
             return StringUtils.hasText(value) ? value : "-";
+        }
+
+        private int numberValue(Object value) {
+            return value instanceof Number number ? number.intValue() : Integer.MAX_VALUE;
+        }
+
+        private String formatPlainAmount(BigDecimal value) {
+            return value == null ? "0" : value.stripTrailingZeros().toPlainString();
         }
     }
 }

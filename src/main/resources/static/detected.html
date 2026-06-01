@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>Выявленные операции</title>
-    <link rel="stylesheet" href="styles.css?v=19">
+    <link rel="stylesheet" href="styles.css?v=31">
 </head>
 <body class="detected-page">
 <div class="app-shell">
@@ -94,7 +94,6 @@
                             <th>Валюта</th>
                             <th>Код подозрительности</th>
                             <th>ИИ риск</th>
-                            <th>Действия</th>
                         </tr>
                         </thead>
                         <tbody id="detectedTableBody"></tbody>
@@ -108,17 +107,23 @@
                         <p class="section-kicker">Карточка</p>
                         <h2 id="detectedDetailTitle">Выберите операцию</h2>
                     </div>
-                    <span class="status-pill info" id="detectedDetailStatus">ожидание</span>
+                    <div class="detected-detail-actions">
+                        <span class="status-pill info" id="detectedDetailStatus">ожидание</span>
+                        <div class="detected-card-actions">
+                            <button class="row-open-button" type="button" id="detectedArchiveButton" disabled>В архив</button>
+                            <button class="row-open-button row-send-button" type="button" id="detectedSendButton" disabled>Отправить в гос. органы</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="detected-detail-grid" id="detectedDetailContent">
-                    <div class="empty-table-cell">Двойной клик по строке или кнопка «Открыть» покажет участников, комментарии и связанные операции.</div>
+                    <div class="empty-table-cell">Клик по строке покажет участников, комментарии и связанные операции.</div>
                 </div>
             </div>
         </section>
     </main>
 </div>
-<script src="app.js?v=19"></script>
-<script src="api-client.js?v=19"></script>
-<script src="detected.js?v=19"></script>
+<script src="app.js?v=31"></script>
+<script src="api-client.js?v=31"></script>
+<script src="detected.js?v=31"></script>
 </body>
 </html>

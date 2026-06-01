@@ -53,18 +53,12 @@ function nodeColor(type, focus = false) {
     if (type === "operation") {
         return 0xc05621;
     }
-    if (type === "account") {
-        return 0x5b5f66;
-    }
     return 0x047481;
 }
 
 function linkColor(type) {
     if (type === "money") {
         return 0x138a5e;
-    }
-    if (type === "chronology") {
-        return 0xd9901a;
     }
     return 0x9aa2ad;
 }
@@ -73,10 +67,18 @@ function directionLabel(direction) {
     const labels = {
         OUT: "исходящая",
         IN: "входящая",
-        LINKED: "связанная",
+        LINKED: "продолжение пути",
         PARTICIPATION: "участие"
     };
     return labels[direction] || direction || "-";
+}
+
+function roleLabel(role) {
+    const labels = {
+        1: "отправитель",
+        2: "получатель"
+    };
+    return labels[Number(role)] || "участник";
 }
 
 function setStatus(message, visible = true) {
@@ -98,7 +100,7 @@ function initScene() {
     state.scene = new THREE.Scene();
     state.scene.background = new THREE.Color(0xf6f7f9);
     state.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 2000);
-    state.camera.position.set(0, 7, 17);
+    state.camera.position.set(0, 0, 24);
 
     state.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -109,21 +111,22 @@ function initScene() {
     state.controls.enableDamping = true;
     state.controls.dampingFactor = 0.08;
     state.controls.screenSpacePanning = true;
-    state.controls.minDistance = 4;
-    state.controls.maxDistance = 90;
+    state.controls.minDistance = 5;
+    state.controls.maxDistance = 120;
 
     state.raycaster = new THREE.Raycaster();
     state.pointer = new THREE.Vector2();
     state.graphGroup = new THREE.Group();
     state.scene.add(state.graphGroup);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.76);
     const key = new THREE.DirectionalLight(0xffffff, 0.9);
-    key.position.set(8, 14, 10);
+    key.position.set(8, 12, 12);
     state.scene.add(ambient, key);
 
-    const grid = new THREE.GridHelper(80, 40, 0xd7dce2, 0xe7ebef);
-    grid.position.y = -3.4;
+    const grid = new THREE.GridHelper(100, 50, 0xd7dce2, 0xe7ebef);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -2.4;
     state.scene.add(grid);
 
     resizeScene();
@@ -180,31 +183,27 @@ function renderGraph(data) {
     state.data = data;
 
     if (!data.nodes?.length) {
-        setStatus("По клиенту не найдены операции для построения графа.");
+        setStatus("По указанному ИИН не найдены операции для построения пути денег.");
         return;
     }
 
     const layout = computeLayout(data);
-    const operationGeometry = new THREE.BoxGeometry(0.9, 0.46, 0.9);
-    const participantGeometry = new THREE.IcosahedronGeometry(0.44, 2);
-    const accountGeometry = new THREE.CylinderGeometry(0.36, 0.36, 0.28, 32);
+    const operationGeometry = new THREE.BoxGeometry(1.7, 0.58, 0.44);
+    const participantGeometry = new THREE.SphereGeometry(0.46, 32, 20);
 
     for (const node of data.nodes) {
         const position = layout.get(node.id) || new THREE.Vector3(0, 0, 0);
         const color = nodeColor(node.type, node.focus);
         const material = new THREE.MeshStandardMaterial({
             color,
-            roughness: 0.42,
-            metalness: node.type === "operation" ? 0.18 : 0.04
+            roughness: 0.43,
+            metalness: node.type === "operation" ? 0.16 : 0.04
         });
-        const geometry = node.type === "operation" ? operationGeometry : node.type === "account" ? accountGeometry : participantGeometry;
+        const geometry = node.type === "operation" ? operationGeometry : participantGeometry;
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.copy(position);
         mesh.userData = { type: "node", node };
-        if (node.type === "account") {
-            mesh.rotation.z = Math.PI / 2;
-        }
-        mesh.add(makeTextSprite(nodeLabel(node), color));
+        mesh.add(makeTextSprite(nodeLabel(node), color, node.type));
         state.graphGroup.add(mesh);
         state.nodeObjects.set(node.id, mesh);
         state.interactiveObjects.push(mesh);
@@ -234,53 +233,38 @@ function nodeLabel(node) {
 function computeLayout(data) {
     const THREE = state.THREE;
     const layout = new Map();
-    const operations = data.operations || [];
-    const operationY = new Map();
-    const center = (operations.length - 1) / 2;
-    const rowGap = 3.25;
+    const nodes = data.nodes || [];
+    const maxRow = Math.max(0, ...nodes.map((node) => numeric(node.row, 0)));
+    const rowCenter = maxRow / 2;
+    const slotCounters = new Map();
 
-    operations.forEach((operation, index) => {
-        const y = (center - index) * rowGap;
-        const operationId = `operation:${operation.id}`;
-        operationY.set(operationId, y);
-        layout.set(operationId, new THREE.Vector3(0, y, 0));
-    });
+    for (const node of nodes) {
+        const level = numeric(node.level, 0);
+        const row = numeric(node.row, 0);
+        const slotKey = `${level}:${row}`;
+        const slotIndex = slotCounters.get(slotKey) || 0;
+        slotCounters.set(slotKey, slotIndex + 1);
 
-    const linkedOperationIds = new Map();
-    for (const node of data.nodes || []) {
-        linkedOperationIds.set(node.id, new Set());
-    }
-    for (const link of data.links || []) {
-        if (operationY.has(link.source) && linkedOperationIds.has(link.target)) {
-            linkedOperationIds.get(link.target).add(link.source);
-        }
-        if (operationY.has(link.target) && linkedOperationIds.has(link.source)) {
-            linkedOperationIds.get(link.source).add(link.target);
-        }
-    }
-
-    for (const node of data.nodes || []) {
-        if (layout.has(node.id)) {
-            continue;
-        }
-        const connected = [...(linkedOperationIds.get(node.id) || [])];
-        const y = connected.length
-            ? connected.reduce((sum, id) => sum + (operationY.get(id) || 0), 0) / connected.length
-            : stableHash(node.id, -center * rowGap, center * rowGap);
-        const z = stableHash(node.id + ":z", -1.4, 1.4);
-        let x = 4.4;
-        if (node.type === "client") {
-            x = 0;
-            layout.set(node.id, new THREE.Vector3(x, (center + 1.35) * rowGap, 0));
-            continue;
-        } else if (node.type === "account") {
-            x = node.focus ? -3.2 : 2.9;
-        } else if (node.type === "counterparty") {
-            x = 4.7;
-        }
+        const x = level * 3.9;
+        const y = (rowCenter - row) * 2.55;
+        const z = slotZ(slotIndex) + stableHash(node.id + ":z", -0.18, 0.18);
         layout.set(node.id, new THREE.Vector3(x, y, z));
     }
+
     return layout;
+}
+
+function numeric(value, fallback) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+}
+
+function slotZ(index) {
+    if (index === 0) {
+        return 0;
+    }
+    const side = index % 2 === 0 ? -1 : 1;
+    return side * Math.ceil(index / 2) * 0.95;
 }
 
 function stableHash(value, min, max) {
@@ -301,53 +285,50 @@ function createLink(source, target, link) {
     }
     const normalized = direction.clone().normalize();
     const midpoint = new THREE.Vector3().addVectors(source, target).multiplyScalar(0.5);
-    const radius = link.type === "money" ? 0.032 : link.type === "chronology" ? 0.018 : 0.01;
-    const opacity = link.type === "account" ? 0.45 : 0.82;
+    const radius = link.type === "money" ? 0.035 : 0.018;
     const material = new THREE.MeshStandardMaterial({
         color: linkColor(link.type),
         transparent: true,
-        opacity,
+        opacity: link.type === "money" ? 0.84 : 0.48,
         roughness: 0.55
     });
-    const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 10), material);
+    const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 12), material);
     cylinder.position.copy(midpoint);
     cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normalized);
     group.add(cylinder);
 
-    if (link.type === "money" || link.type === "chronology") {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 4.8, radius * 12, 18), material.clone());
-        cone.position.copy(target).addScaledVector(normalized, -0.28);
-        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normalized);
-        group.add(cone);
-    }
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius * 4.8, radius * 12, 18), material.clone());
+    cone.position.copy(target).addScaledVector(normalized, -0.36);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normalized);
+    group.add(cone);
 
     return group;
 }
 
-function makeTextSprite(text, color) {
+function makeTextSprite(text, color, type) {
     const THREE = state.THREE;
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
-    const label = String(text || "-").slice(0, 34);
-    context.font = "700 28px Arial";
+    const label = String(text || "-").slice(0, type === "operation" ? 26 : 32);
+    context.font = "700 26px Arial";
     const metrics = context.measureText(label);
-    canvas.width = Math.ceil(metrics.width + 32);
+    canvas.width = Math.ceil(metrics.width + 34);
     canvas.height = 54;
-    context.font = "700 28px Arial";
-    context.fillStyle = "rgba(255,255,255,0.92)";
+    context.font = "700 26px Arial";
+    context.fillStyle = "rgba(255,255,255,0.94)";
     context.strokeStyle = `#${color.toString(16).padStart(6, "0")}`;
     context.lineWidth = 3;
     roundRect(context, 4, 7, canvas.width - 8, 38, 8);
     context.fill();
     context.stroke();
     context.fillStyle = "#1f232b";
-    context.fillText(label, 16, 35);
+    context.fillText(label, 17, 35);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-    sprite.position.set(0, 0.72, 0);
-    sprite.scale.set(canvas.width / 120, canvas.height / 120, 1);
+    sprite.position.set(0, type === "operation" ? 0.62 : 0.76, 0);
+    sprite.scale.set(canvas.width / 118, canvas.height / 118, 1);
     return sprite;
 }
 
@@ -375,7 +356,7 @@ function frameGraph() {
     const size = box.getSize(new state.THREE.Vector3());
     const maxSize = Math.max(size.x, size.y, size.z, 8);
     state.controls.target.copy(center);
-    state.camera.position.set(center.x, center.y, center.z + maxSize * 1.18 + 12);
+    state.camera.position.set(center.x, center.y, center.z + maxSize * 1.04 + 10);
     state.camera.lookAt(center);
     state.controls.update();
 }
@@ -397,7 +378,7 @@ function selectObject(object) {
         state.selectedObject.material.emissive?.setHex(0x000000);
     }
     state.selectedObject = object;
-    object.scale.setScalar(1.22);
+    object.scale.setScalar(1.2);
     object.material.emissive?.setHex(0x222222);
     renderNodeDetails(object.userData.node);
 }
@@ -409,7 +390,7 @@ function focusNode(nodeId) {
     }
     selectObject(object);
     state.controls.target.copy(object.position);
-    state.camera.position.copy(object.position).add(new state.THREE.Vector3(0, 4.2, 8.2));
+    state.camera.position.copy(object.position).add(new state.THREE.Vector3(0, 0, 8.2));
     state.controls.update();
 }
 
@@ -429,12 +410,12 @@ function renderNodeDetails(node) {
                 <div><dt>Получатель</dt><dd>${escapeHtml(operation.receiver || "-")}</dd></div>
                 <div class="wide"><dt>Назначение</dt><dd>${escapeHtml(operation.purpose || "-")}</dd></div>
             </dl>
-            <h4>Участники</h4>
+            <h4>Участники операции</h4>
             <div class="flow-member-list">
                 ${(operation.members || []).map((member) => `
                     <div>
-                        <strong>${escapeHtml(member.name || "-")}</strong>
-                        <span>${escapeHtml(member.clientid || "-")} · роль ${escapeHtml(member.clientrole || "-")} · ${escapeHtml(member.account || "-")}</span>
+                        <strong>${escapeHtml(member.name || member.clientid || "-")}</strong>
+                        <span>${escapeHtml(member.clientid || member.client_card_id || "-")} · ${roleLabel(member.clientrole)} · ${escapeHtml(member.countrycode || "-")}</span>
                     </div>
                 `).join("") || '<p class="empty-state-text">Участники не найдены.</p>'}
             </div>
@@ -444,7 +425,9 @@ function renderNodeDetails(node) {
     elements.detailBody.innerHTML = `
         <dl class="flow-detail-grid">
             <div><dt>Тип узла</dt><dd>${nodeTypeLabel(node.type)}</dd></div>
-            <div><dt>Описание</dt><dd>${escapeHtml(node.subtitle || "-")}</dd></div>
+            <div><dt>Идентификатор</dt><dd>${escapeHtml(node.raw?.clientid || node.raw?.client_card_id || "-")}</dd></div>
+            <div><dt>Страна</dt><dd>${escapeHtml(node.raw?.countrycode || "-")}</dd></div>
+            <div><dt>Банк</dt><dd>${escapeHtml(node.raw?.bankname || "-")}</dd></div>
         </dl>
         ${renderRawPreview(node.raw)}
     `;
@@ -452,16 +435,15 @@ function renderNodeDetails(node) {
 
 function nodeTypeLabel(type) {
     const labels = {
-        client: "клиент",
-        counterparty: "контрагент",
-        account: "счет",
+        client: "исходный клиент",
+        participant: "участник",
         operation: "операция"
     };
     return labels[type] || type || "-";
 }
 
 function renderRawPreview(raw = {}) {
-    const fields = ["clientid", "client_card_id", "account", "bankname", "countrycode", "clientrole", "operation_id"]
+    const fields = ["clientid", "client_card_id", "bsclientid", "countrycode", "bankname", "clientrole", "operation_id"]
         .filter((field) => raw[field] !== null && raw[field] !== undefined && raw[field] !== "");
     if (!fields.length) {
         return "";
@@ -481,10 +463,11 @@ function renderTimeline(data) {
             <button type="button" class="flow-timeline-item" data-node-id="${escapeHtml(item.nodeId)}">
                 <span>${escapeHtml(item.index)}</span>
                 <strong>${formatAmount(item.amount)} ${escapeHtml(item.currency)}</strong>
-                <small>${escapeHtml(item.date || "-")} · ${directionLabel(item.direction)} · ${escapeHtml(item.method || "-")}</small>
+                <small>${escapeHtml(item.date || "-")} · ${escapeHtml(item.method || "-")}</small>
+                <em>${escapeHtml(item.sender || "-")} -> ${escapeHtml(item.receiver || "-")}</em>
             </button>
         `).join("")
-        : '<p class="empty-state-text">Операции по клиенту не найдены.</p>';
+        : '<p class="empty-state-text">Для указанного ИИН не найдена цепочка исходящих операций.</p>';
 
     elements.timeline.querySelectorAll("[data-node-id]").forEach((button) => {
         button.addEventListener("click", () => focusNode(button.dataset.nodeId));
@@ -494,7 +477,7 @@ function renderTimeline(data) {
 function renderSummary(data) {
     const summary = data.summary || {};
     elements.operationCount.textContent = summary.operationCount || 0;
-    elements.nodeCount.textContent = summary.nodeCount || 0;
+    elements.nodeCount.textContent = summary.participantCount || 0;
     elements.totalOut.textContent = formatAmount(summary.totalOut || 0);
     elements.totalIn.textContent = formatAmount(summary.totalIn || 0);
     elements.period.textContent = summary.firstOperationDate
@@ -505,11 +488,11 @@ function renderSummary(data) {
 async function loadFlow() {
     const clientId = elements.input.value.trim();
     if (!clientId) {
-        setStatus("Укажите клиента для построения хронологии.");
+        setStatus("Укажите ИИН/БИН или идентификатор клиента для построения пути денег.");
         return;
     }
 
-    setStatus("Загрузка операций и построение графа...");
+    setStatus("Загрузка операций и построение пути денежных средств...");
     elements.build.disabled = true;
     try {
         const data = await getClientFlow({
@@ -521,7 +504,7 @@ async function loadFlow() {
         renderTimeline(data);
         renderGraph(data);
         elements.detailTitle.textContent = "Элемент не выбран";
-        elements.detailBody.innerHTML = '<p class="empty-state-text">Выберите узел на 3D-полотне или операцию в хронологии.</p>';
+        elements.detailBody.innerHTML = '<p class="empty-state-text">Выберите элемент на 3D-полотне.</p>';
     } catch (error) {
         setStatus(`Ошибка: ${error.message}`);
     } finally {
